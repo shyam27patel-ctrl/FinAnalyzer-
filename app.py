@@ -1,181 +1,55 @@
 
 import streamlit as st
-import pandas as pd
 
-from sec_data import (
-    get_company_cik,
-    get_latest_10k,
-    get_company_facts
+from xbrl_taxonomy import (
+    load_taxonomy,
+    get_accounting_library,
+    get_accounting_labels,
+    build_accounting_library,
+    get_balance_sheet_structure,
+    get_usable_balance_sheet_tags
 )
-
-from financial_analysis import (
-    build_balance_sheet,
-    build_income_statement
-)
-
-
-# ==========================================
-# PAGE CONFIGURATION
-# ==========================================
 
 st.set_page_config(
     page_title="FinAnalyzer",
-    page_icon="📊",
-    layout="wide"
+    page_icon="📊"
 )
 
+st.title("FinAnalyzer")
 
-# ==========================================
-# WEBSITE HEADER
-# ==========================================
+st.write("US GAAP Taxonomy Diagnostic")
 
-st.title("📊 FinAnalyzer")
+if st.button("Run Taxonomy Test"):
 
-st.markdown(
-    """
-    ### Financial Statement Analysis Platform
+    try:
+        with st.spinner("Loading taxonomy..."):
 
-    Analyse publicly listed US companies using financial
-    information retrieved directly from SEC EDGAR.
-    """
-)
+            taxonomy = load_taxonomy()
+            library = get_accounting_library()
+            labels = get_accounting_labels()
+            full_library = build_accounting_library()
+            structure = get_balance_sheet_structure()
+            balance_sheet_tags = get_usable_balance_sheet_tags()
 
-st.divider()
+        st.success("Taxonomy loaded successfully!")
 
+        col1, col2 = st.columns(2)
 
-# ==========================================
-# COMPANY SEARCH
-# ==========================================
+        col1.metric("Taxonomy Files", len(taxonomy.namelist()))
+        col2.metric("Accounting Concepts", len(library))
 
-st.subheader("Company Search")
+        col1.metric("Accounting Labels", len(labels))
+        col2.metric("Presentation Relationships", len(structure))
 
-ticker = st.text_input(
-    "Enter company ticker",
-    placeholder="e.g. AAPL, MSFT, AMZN"
-)
+        st.subheader("Balance Sheet Tags")
 
-search_button = st.button(
-    "Analyse Company",
-    type="primary"
-)
+        st.metric("Usable Tags", len(balance_sheet_tags))
 
+        st.dataframe(
+            balance_sheet_tags,
+            use_container_width=True
+        )
 
-# ==========================================
-# FINANCIAL STATEMENT EXTRACTION
-# ==========================================
-
-if search_button:
-
-    if not ticker.strip():
-
-        st.warning("Please enter a company ticker.")
-
-    else:
-
-        try:
-
-            with st.spinner("Retrieving company financial data..."):
-
-                # Find company CIK
-                cik = get_company_cik(ticker)
-
-                if not cik:
-                    st.error("Company ticker not found.")
-                    st.stop()
-
-                # Retrieve latest annual filing
-                filing = get_latest_10k(cik)
-
-                if not filing:
-                    st.error("No annual 10-K filing found.")
-                    st.stop()
-
-                # Retrieve SEC financial facts
-                company_facts = get_company_facts(cik)
-
-                # Build financial statements
-                balance_sheet = build_balance_sheet(
-                    company_facts,
-                    filing
-                )
-
-                income_statement = build_income_statement(
-                    company_facts,
-                    filing
-                )
-
-            # ==================================
-            # COMPANY INFORMATION
-            # ==================================
-
-            st.success("Company data retrieved successfully!")
-
-            st.subheader(ticker.upper())
-
-            col1, col2, col3 = st.columns(3)
-
-            col1.metric("SEC CIK", cik)
-            col2.metric("Filing Date", filing["filing_date"])
-            col3.metric("Financial Year End", filing["report_date"])
-
-            st.divider()
-
-            # ==================================
-            # BALANCE SHEET
-            # ==================================
-
-            st.header("Balance Sheet")
-
-            if not balance_sheet.empty:
-
-                st.dataframe(
-                    balance_sheet[
-                        ["Financial Statement Item", "Value", "Unit"]
-                    ],
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-            else:
-
-                st.warning("No balance sheet data found.")
-
-            st.divider()
-
-            # ==================================
-            # INCOME STATEMENT
-            # ==================================
-
-            st.header("Income Statement")
-
-            if not income_statement.empty:
-
-                st.dataframe(
-                    income_statement[
-                        ["Financial Statement Item", "Value", "Unit"]
-                    ],
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-            else:
-
-                st.warning("No income statement data found.")
-
-        except Exception as e:
-
-            st.error(
-                f"An error occurred while retrieving company data: {e}"
-            )
-
-
-# ==========================================
-# FOOTER
-# ==========================================
-
-st.divider()
-
-st.caption(
-    "FinAnalyzer | Financial information sourced from SEC EDGAR. "
-    "For educational and informational purposes."
-)
+    except Exception as e:
+        st.error("Taxonomy test failed.")
+        st.exception(e)
