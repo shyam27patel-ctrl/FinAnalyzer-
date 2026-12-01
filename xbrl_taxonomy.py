@@ -1,35 +1,30 @@
 
-
 import requests
 import pandas as pd
 import zipfile
 import io
 import xml.etree.ElementTree as ET
-
 from functools import lru_cache
 
-
 # --------------------------------------------------
-# 1. DOWNLOAD THE OFFICIAL US GAAP TAXONOMY
+# 1. DOWNLOAD THE US GAAP TAXONOMY
 # --------------------------------------------------
 
 TAXONOMY_URL = "https://xbrl.fasb.org/us-gaap/2026/us-gaap-2026.zip"
 
+
 @lru_cache(maxsize=1)
 def load_taxonomy():
-
     response = requests.get(TAXONOMY_URL, timeout=60)
     response.raise_for_status()
 
-    taxonomy_zip = zipfile.ZipFile(
-        io.BytesIO(response.content)
-    )
+    taxonomy_zip = zipfile.ZipFile(io.BytesIO(response.content))
 
     return taxonomy_zip
 
 
 # --------------------------------------------------
-# 2. EXTRACT ACCOUNTING CONCEPTS
+# 2. BUILD THE ACCOUNTING CONCEPT LIBRARY
 # --------------------------------------------------
 
 @lru_cache(maxsize=1)
@@ -38,6 +33,7 @@ def get_accounting_library():
     taxonomy_zip = load_taxonomy()
 
     xsd_path = "us-gaap-2026/elts/us-gaap-2026.xsd"
+
     root = ET.fromstring(taxonomy_zip.read(xsd_path))
 
     xs = "{http://www.w3.org/2001/XMLSchema}"
@@ -52,15 +48,12 @@ def get_accounting_library():
             "ID": element.get("id"),
             "Data Type": element.get("type"),
             "Abstract": element.get("abstract"),
-            "Period Type": element.get(
-                f"{xbrli}periodType"
-            ),
+            "Period Type": element.get(f"{xbrli}periodType"),
             "Balance": element.get(f"{xbrli}balance")
         })
 
     accounting_library = pd.DataFrame(concepts)
 
-    # Remove duplicate concepts
     accounting_library = (
         accounting_library
         .drop_duplicates(subset=["Tag"])
@@ -71,7 +64,7 @@ def get_accounting_library():
 
 
 # --------------------------------------------------
-# 3. EXTRACT ACCOUNTING LABELS
+# 3. GET ACCOUNTING LABELS
 # --------------------------------------------------
 
 @lru_cache(maxsize=1)
@@ -79,9 +72,7 @@ def get_accounting_labels():
 
     taxonomy_zip = load_taxonomy()
 
-    label_path = (
-        "us-gaap-2026/elts/us-gaap-lab-2026.xml"
-    )
+    label_path = "us-gaap-2026/elts/us-gaap-lab-2026.xml"
 
     root = ET.fromstring(taxonomy_zip.read(label_path))
 
@@ -90,16 +81,12 @@ def get_accounting_labels():
 
     labels = {}
 
-    for link_element in root.findall(
-        f".//{link}labelLink"
-    ):
+    for link_element in root.findall(f".//{link}labelLink"):
 
         locators = {}
         resources = {}
 
-        for locator in link_element.findall(
-            f"{link}loc"
-        ):
+        for locator in link_element.findall(f"{link}loc"):
 
             href = locator.get(f"{xlink}href")
             label_id = locator.get(f"{xlink}label")
@@ -107,18 +94,14 @@ def get_accounting_labels():
             if href and label_id:
                 locators[label_id] = href.split("#")[-1]
 
-        for resource in link_element.findall(
-            f"{link}label"
-        ):
+        for resource in link_element.findall(f"{link}label"):
 
             resource_id = resource.get(f"{xlink}label")
 
             if resource_id and resource.text:
                 resources[resource_id] = resource.text.strip()
 
-        for arc in link_element.findall(
-            f"{link}labelArc"
-        ):
+        for arc in link_element.findall(f"{link}labelArc"):
 
             from_id = arc.get(f"{xlink}from")
             to_id = arc.get(f"{xlink}to")
@@ -131,7 +114,6 @@ def get_accounting_labels():
                 if concept not in labels:
                     labels[concept] = label
 
-    # Remove the us-gaap_ prefix
     clean_labels = {
         tag.replace("us-gaap_", "", 1): label
         for tag, label in labels.items()
@@ -141,13 +123,14 @@ def get_accounting_labels():
 
 
 # --------------------------------------------------
-# 4. BUILD THE MASTER ACCOUNTING LIBRARY
+# 4. COMBINE ACCOUNTING CONCEPTS AND LABELS
 # --------------------------------------------------
 
 @lru_cache(maxsize=1)
 def build_accounting_library():
 
     library = get_accounting_library().copy()
+
     labels = get_accounting_labels()
 
     library["Label"] = library["Tag"].map(labels)
@@ -175,11 +158,15 @@ def search_accounting_tags(keyword):
 
     results = library[
         library["Tag"].str.contains(
-            keyword, case=False, na=False
+            keyword,
+            case=False,
+            na=False
         )
         |
         library["Label"].str.contains(
-            keyword, case=False, na=False
+            keyword,
+            case=False,
+            na=False
         )
     ]
 
@@ -189,7 +176,7 @@ def search_accounting_tags(keyword):
 
 
 # --------------------------------------------------
-# 6. BUILD BALANCE SHEET PRESENTATION STRUCTURE
+# 6. EXTRACT BALANCE SHEET PRESENTATION STRUCTURE
 # --------------------------------------------------
 
 @lru_cache(maxsize=1)
@@ -229,6 +216,7 @@ def get_balance_sheet_structure():
             if locator_id and href and "#" in href:
 
                 tag = href.split("#")[-1]
+
                 tag = tag.replace("us-gaap_", "", 1)
 
                 locator_tags[locator_id] = tag
@@ -240,7 +228,10 @@ def get_balance_sheet_structure():
             parent_id = arc.get(f"{xlink}from")
             child_id = arc.get(f"{xlink}to")
 
-            if parent_id in locator_tags and child_id in locator_tags:
+            if (
+                parent_id in locator_tags
+                and child_id in locator_tags
+            ):
 
                 relationships.append({
                     "Parent": locator_tags[parent_id],
@@ -269,33 +260,57 @@ def get_balance_sheet_structure():
 # 7. IDENTIFY USABLE BALANCE SHEET TAGS
 # --------------------------------------------------
 
+@lru_cache(maxsize=1)
 def get_usable_balance_sheet_tags():
 
     library = build_accounting_library()
 
     structure = get_balance_sheet_structure()
 
+    # Keep monetary concepts measured at a specific date
     usable = library[
         (library["Period Type"] == "instant")
-        &
-        (library["Abstract"].isna())
-        &
-        (library["Data Type"] == "xbrli:monetaryItemType")
+        & (library["Abstract"].isna())
+        & (
+            library["Data Type"]
+            == "xbrli:monetaryItemType"
+        )
+    ].copy()
+
+    # Keep only concepts in the official balance sheet presentation
+    presentation_tags = (
+        set(structure["Parent"])
+        | set(structure["Child"])
+    )
+
+    usable = usable[
+        usable["Tag"].isin(presentation_tags)
     ].copy()
 
     usable = usable[
         ["Tag", "Label", "Period Type", "Balance"]
     ].reset_index(drop=True)
 
-    # Main balance sheet sections
+    # Balance sheet categories
     category_sections = {
-        "Current Assets": "AssetsCurrentAbstract",
-        "Noncurrent Assets": "AssetsNoncurrentAbstract",
-        "Current Liabilities": "LiabilitiesCurrentAbstract",
-        "Noncurrent Liabilities": "LiabilitiesNoncurrentAbstract",
-        "Equity": "StockholdersEquityAbstract"
+
+        "Current Assets":
+            "AssetsCurrentAbstract",
+
+        "Noncurrent Assets":
+            "AssetsNoncurrentAbstract",
+
+        "Current Liabilities":
+            "LiabilitiesCurrentAbstract",
+
+        "Noncurrent Liabilities":
+            "LiabilitiesNoncurrentAbstract",
+
+        "Equity":
+            "StockholdersEquityAbstract"
     }
 
+    # Recursively identify all descendants of a category
     def get_all_descendants(parent_tag):
 
         descendants = []
@@ -307,6 +322,7 @@ def get_usable_balance_sheet_tags():
         for _, row in children.iterrows():
 
             child_tag = row["Child"]
+
             descendants.append(child_tag)
 
             descendants.extend(
@@ -316,10 +332,13 @@ def get_usable_balance_sheet_tags():
         return descendants
 
     category_descendants = {
+
         category: get_all_descendants(parent)
+
         for category, parent in category_sections.items()
     }
 
+    # Assign each concept to a balance sheet category
     def assign_category(tag):
 
         for category, descendants in category_descendants.items():
@@ -345,14 +364,17 @@ def get_usable_balance_sheet_tags():
         ]:
             return "Noncontrolling Interests"
 
-        elif any(word in tag for word in [
-            "PartnersCapital",
-            "MembersEquity",
-            "MembersCapital",
-            "OtherPartnersCapital",
-            "GeneralPartnersCapital",
-            "LimitedPartnersCapital"
-        ]):
+        elif any(
+            word in tag
+            for word in [
+                "PartnersCapital",
+                "MembersEquity",
+                "MembersCapital",
+                "OtherPartnersCapital",
+                "GeneralPartnersCapital",
+                "LimitedPartnersCapital"
+            ]
+        ):
             return "Partnership and Member Equity"
 
         elif tag == "LiabilitiesAndStockholdersEquity":
