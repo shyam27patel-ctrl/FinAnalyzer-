@@ -2,10 +2,6 @@
 import pandas as pd
 
 
-# ============================================================
-# HISTORICAL DATA EXTRACTION
-# ============================================================
-
 def get_annual_history(
     company_facts,
     concept,
@@ -13,12 +9,7 @@ def get_annual_history(
     unit=None,
     fact_type="duration"
 ):
-    """
-    Extract annual financial figures from SEC Company Facts.
-
-    duration = Income statement
-    instant = Balance sheet
-    """
+    """Extract annual financial figures from SEC Company Facts."""
 
     facts = company_facts.get("facts", {})
 
@@ -48,6 +39,9 @@ def get_annual_history(
     for record in units[unit]:
 
         if record.get("form") != "10-K":
+            continue
+
+        if record.get("fp") != "FY":
             continue
 
         has_start = "start" in record
@@ -86,9 +80,9 @@ def get_annual_history(
 
     df["Period End"] = pd.to_datetime(df["Period End"])
     df["Filed"] = pd.to_datetime(df["Filed"])
-
     df["Value"] = pd.to_numeric(df["Value"])
 
+    # Keep the latest filed version of each period end
     df = df.sort_values("Filed")
 
     df = df.drop_duplicates(
@@ -100,20 +94,12 @@ def get_annual_history(
 
     df = df.tail(years).reset_index(drop=True)
 
-    df["Fiscal Year"] = df["Fiscal Year"].fillna(
-        df["Period End"].dt.year
-    )
-
-    df["Fiscal Year"] = df["Fiscal Year"].astype(int)
+    df["Fiscal Year"] = df["Period End"].dt.year
 
     return df[
         ["Fiscal Year", "Period End", "Value", "Unit"]
     ]
 
-
-# ============================================================
-# FORMAT VALUES
-# ============================================================
 
 def format_historical_values(df):
 
@@ -127,10 +113,6 @@ def format_historical_values(df):
 
     return result
 
-
-# ============================================================
-# BALANCE SHEET CONCEPTS
-# ============================================================
 
 BALANCE_SHEET_CONCEPTS = {
     "Total Assets": "Assets",
@@ -146,10 +128,6 @@ BALANCE_SHEET_CONCEPTS = {
 }
 
 
-# ============================================================
-# INCOME STATEMENT CONCEPTS
-# ============================================================
-
 INCOME_STATEMENT_CONCEPTS = {
     "Revenue": "Revenues",
     "Cost of Revenue": "CostOfRevenue",
@@ -162,10 +140,6 @@ INCOME_STATEMENT_CONCEPTS = {
     "Interest Expense": "InterestExpenseNonOperating"
 }
 
-
-# ============================================================
-# GET HISTORICAL BALANCE SHEET
-# ============================================================
 
 def get_historical_balance_sheet(company_facts, years=5):
 
@@ -186,10 +160,6 @@ def get_historical_balance_sheet(company_facts, years=5):
     return results
 
 
-# ============================================================
-# GET HISTORICAL INCOME STATEMENT
-# ============================================================
-
 def get_historical_income_statement(company_facts, years=5):
 
     results = {}
@@ -207,4 +177,3 @@ def get_historical_income_statement(company_facts, years=5):
             results[name] = format_historical_values(df)
 
     return results
-
