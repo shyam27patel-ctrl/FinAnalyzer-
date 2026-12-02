@@ -355,7 +355,7 @@ def display_company_comparison(companies_df, calculate_ratios):
         "annual SEC Form 10-K filings."
     )
 
-    # UPDATED: Darker blue-grey explanatory text.
+    # Explanatory text in darker blue-grey.
 
     st.markdown(
         """
@@ -529,13 +529,7 @@ def display_company_comparison(companies_df, calculate_ratios):
 
     if report_date_a != report_date_b:
 
-        st.warning(
-            "These companies have different financial reporting dates. "
-            "The comparison uses each company's latest available annual "
-            "filing, so the reporting periods may not be directly aligned."
-        )
-
-        # UPDATED: Display the reporting-date explanation in blue-grey.
+        # Display the reporting-date explanation once, in blue-grey.
 
         st.markdown(
             """
@@ -543,7 +537,6 @@ def display_company_comparison(companies_df, calculate_ratios):
                 color: #b9d5e9;
                 font-size: 14px;
                 line-height: 1.6;
-                margin-top: -12px;
                 margin-bottom: 16px;
             ">
                 These companies have different financial reporting dates.
@@ -754,9 +747,7 @@ def display_company_comparison(companies_df, calculate_ratios):
             ]
         ].copy()
 
-        # FIX: Make company columns capable of holding formatted text.
-        # This prevents Pandas from raising a TypeError when strings
-        # such as "12.50%" or "1.25x" replace numeric values.
+        # Make company columns capable of holding formatted text.
 
         table[company_a_label] = table[
             company_a_label
