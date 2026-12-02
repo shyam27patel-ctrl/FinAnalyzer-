@@ -60,7 +60,7 @@ st.markdown("""
 .block-container {
     max-width: 1450px;
     padding-top: 1.5rem;
-    padding-bottom: 2rem;
+    padding-bottom: 3rem;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -162,6 +162,7 @@ div.stButton > button {
     border-radius: 12px;
     min-height: 48px;
     font-weight: bold;
+    transition: 0.2s ease;
 }
 
 div.stButton > button:hover {
@@ -176,8 +177,20 @@ div[data-testid="stTextInput"] input {
 
 div[data-testid="stMetric"] {
     background-color: #102f4b;
-    padding: 15px;
-    border-radius: 12px;
+    border: 1px solid #426482;
+    padding: 20px;
+    border-radius: 14px;
+    min-height: 115px;
+}
+
+div[data-testid="stMetricLabel"] {
+    color: #b9d5e9;
+    font-weight: 600;
+}
+
+div[data-testid="stMetricValue"] {
+    color: #ffffff;
+    font-weight: 800;
 }
 
 div[data-testid="stDataFrame"] {
@@ -203,10 +216,38 @@ div[data-testid="stDataFrame"] {
     color: white;
 }
 
+.dashboard-label {
+    color: #70c5f5;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
 
-/* ==================================================
-   SHERLOCK CHAT RESPONSES
-   ================================================== */
+.company-heading {
+    color: #ffffff;
+    font-size: 30px;
+    font-weight: 800;
+    margin-bottom: 4px;
+}
+
+.dashboard-subheading {
+    color: #b9d5e9;
+    font-size: 14px;
+    margin-bottom: 18px;
+}
+
+.section-heading {
+    color: #70c5f5;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+
+
+/* SHERLOCK CHAT RESPONSES */
 
 div[data-testid="stChatMessage"] * {
     color: #ffffff !important;
@@ -232,9 +273,7 @@ div[data-testid="stChatMessage"] {
 }
 
 
-/* ==================================================
-   CHAT INPUT - DARK NAVY TEXT
-   ================================================== */
+/* CHAT INPUT */
 
 div[data-testid="stChatInput"] {
     background-color: #dceaf5 !important;
@@ -1645,33 +1684,129 @@ st.success("Financial dashboard generated successfully.")
 
 
 # ==================================================
-# COMPANY OVERVIEW
+# COMPANY OVERVIEW - PROFESSIONAL VERSION
 # ==================================================
 
-st.markdown("### Company Overview")
+st.markdown(
+    '<div class="dashboard-label">COMPANY PROFILE</div>',
+    unsafe_allow_html=True
+)
 
-col1, col2, col3 = st.columns(3)
+st.markdown(
+    f'<div class="company-heading">'
+    f'{selected_company["title"]} '
+    f'({selected_company["ticker"]})'
+    f'</div>',
+    unsafe_allow_html=True
+)
 
-with col1:
+st.markdown(
+    '<div class="dashboard-subheading">'
+    'Financial overview based on the latest available annual SEC filing'
+    '</div>',
+    unsafe_allow_html=True
+)
+
+# Retrieve headline financial figures using the existing
+# financial statement data and existing extraction function.
+
+revenue = get_fact_value(
+    income_statement,
+    [
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "SalesRevenueNet",
+        "Revenues"
+    ],
+    [
+        "Revenue",
+        "Total Revenue",
+        "Net Sales"
+    ]
+)
+
+net_income = get_fact_value(
+    income_statement,
+    [
+        "NetIncomeLoss"
+    ],
+    [
+        "Net Income"
+    ]
+)
+
+total_assets = get_fact_value(
+    balance_sheet,
+    [
+        "Assets"
+    ],
+    [
+        "Total Assets"
+    ]
+)
+
+
+def format_overview_amount(value):
+
+    if value is None:
+        return "N/A"
+
+    try:
+        value = float(value)
+    except (ValueError, TypeError):
+        return "N/A"
+
+    if pd.isna(value):
+        return "N/A"
+
+    return f"${value / 1_000_000_000:,.2f}bn"
+
+
+# Display the three main financial metrics.
+
+metric1, metric2, metric3 = st.columns(3)
+
+with metric1:
+
     st.metric(
-        "Company",
-        selected_company["title"]
+        label="Annual Revenue",
+        value=format_overview_amount(revenue)
     )
 
-with col2:
+with metric2:
+
     st.metric(
-        "Ticker",
-        selected_company["ticker"]
+        label="Net Income",
+        value=format_overview_amount(net_income)
     )
 
-with col3:
+with metric3:
+
     st.metric(
-        "Filing Date",
-        filing.get("filing_date", "N/A")
+        label="Total Assets",
+        value=format_overview_amount(total_assets)
+    )
+
+
+# Reporting information
+
+report_date = filing.get("report_date", "N/A")
+filing_date = filing.get("filing_date", "N/A")
+
+info_col1, info_col2 = st.columns(2)
+
+with info_col1:
+    st.caption(
+        f"Financial reporting date: {report_date}"
+    )
+
+with info_col2:
+    st.caption(
+        f"SEC filing date: {filing_date}"
     )
 
 st.caption(
-    f"Financial year end: {filing.get('report_date', 'N/A')}"
+    "Source: SEC EDGAR Company Facts and annual Form 10-K. "
+    "Financial amounts are displayed in US dollars (billions)."
 )
 
 st.divider()
