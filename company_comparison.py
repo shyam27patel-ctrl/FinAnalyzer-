@@ -743,7 +743,7 @@ def display_company_comparison(companies_df, calculate_ratios):
                 "Ratio",
                 company_a_label,
                 company_b_label,
-                "Formula"
+
             ]
         ].copy()
 
