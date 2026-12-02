@@ -2,6 +2,7 @@
 import pandas as pd
 
 from datetime import date
+from functools import lru_cache
 from xbrl_taxonomy import get_usable_balance_sheet_tags
 
 
@@ -21,21 +22,15 @@ INCOME_STATEMENT_TAGS = {
         "CostOfGoodsAndServicesSold",
         "CostOfGoodsSold",
     ],
-    "Gross Profit": [
-        "GrossProfit",
-    ],
+    "Gross Profit": ["GrossProfit"],
     "Research and Development": [
         "ResearchAndDevelopmentExpense",
     ],
     "Selling, General and Administrative": [
         "SellingGeneralAndAdministrativeExpense",
     ],
-    "Total Operating Expenses": [
-        "OperatingExpenses",
-    ],
-    "Operating Income": [
-        "OperatingIncomeLoss",
-    ],
+    "Total Operating Expenses": ["OperatingExpenses"],
+    "Operating Income": ["OperatingIncomeLoss"],
     "Other Income/(Expense), Net": [
         "NonoperatingIncomeExpense",
         "OtherNonoperatingIncomeExpense",
@@ -45,19 +40,10 @@ INCOME_STATEMENT_TAGS = {
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxes",
     ],
-    "Income Tax Expense": [
-        "IncomeTaxExpenseBenefit",
-    ],
-    "Net Income": [
-        "NetIncomeLoss",
-        "ProfitLoss",
-    ],
-    "Earnings Per Share - Basic": [
-        "EarningsPerShareBasic",
-    ],
-    "Earnings Per Share - Diluted": [
-        "EarningsPerShareDiluted",
-    ],
+    "Income Tax Expense": ["IncomeTaxExpenseBenefit"],
+    "Net Income": ["NetIncomeLoss", "ProfitLoss"],
+    "Earnings Per Share - Basic": ["EarningsPerShareBasic"],
+    "Earnings Per Share - Diluted": ["EarningsPerShareDiluted"],
 }
 
 
@@ -73,17 +59,36 @@ DISPLAY_LABELS = {
     "LiabilitiesCurrent": "Total Current Liabilities",
     "LiabilitiesNoncurrent": "Total Noncurrent Liabilities",
     "StockholdersEquity": "Total Shareholders' Equity",
+    "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest":
+        "Total Equity Including Noncontrolling Interests",
     "LiabilitiesAndStockholdersEquity": "Total Liabilities and Equity",
     "CashAndCashEquivalentsAtCarryingValue": "Cash and Cash Equivalents",
-    "CashCashEquivalentsAndShortTermInvestments": "Cash, Cash Equivalents, and Short-Term Investments",
+    "CashCashEquivalentsAndShortTermInvestments":
+        "Cash, Cash Equivalents, and Short-Term Investments",
     "AccountsReceivableNetCurrent": "Accounts Receivable, Net",
     "InventoryNet": "Inventory, Net",
     "ShortTermInvestments": "Short-Term Investments",
-    "Goodwill": "Goodwill, Ending Balance",
+    "Goodwill": "Goodwill",
     "PropertyPlantAndEquipmentNet": "Property, Plant and Equipment, Net",
-    "PropertyPlantAndEquipmentGross": "Property, Plant and Equipment, Gross",
-    "OperatingLeaseRightOfUseAsset": "Operating Lease, Right-of-Use Asset",
+    "OperatingLeaseRightOfUseAsset": "Operating Lease Right-of-Use Assets",
     "RetainedEarningsAccumulatedDeficit": "Retained Earnings",
+}
+
+
+# ==================================================
+# IMPORTANT BALANCE SHEET TOTAL TAGS
+# ==================================================
+
+TOTAL_TAGS = {
+    "Assets",
+    "AssetsCurrent",
+    "AssetsNoncurrent",
+    "Liabilities",
+    "LiabilitiesCurrent",
+    "LiabilitiesNoncurrent",
+    "StockholdersEquity",
+    "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+    "LiabilitiesAndStockholdersEquity",
 }
 
 
@@ -153,7 +158,6 @@ def find_financial_fact(
             if matching_records:
 
                 if statement_type == "duration":
-
                     matching_records.sort(
                         key=lambda x: abs(
                             (
@@ -162,9 +166,7 @@ def find_financial_fact(
                             ).days - 365
                         )
                     )
-
                 else:
-
                     matching_records.sort(
                         key=lambda x: x.get("filed", ""),
                         reverse=True
@@ -182,14 +184,90 @@ def find_financial_fact(
 
 
 # ==================================================
+# BALANCE SHEET CLASSIFICATION
+# ==================================================
+
+def classify_balance_sheet_tag(tag, category):
+
+    tag_lower = tag.lower()
+
+    # Main reported totals
+    if tag in TOTAL_TAGS:
+        return "Reported Total"
+
+    # Current assets
+    if category == "Current Assets":
+        if "cash" in tag_lower:
+            return "Cash and Cash Equivalents"
+        if "receivable" in tag_lower:
+            return "Receivables"
+        if "inventory" in tag_lower:
+            return "Inventory"
+        if "prepaid" in tag_lower:
+            return "Prepaid Expenses"
+        if "investment" in tag_lower:
+            return "Short-Term Investments"
+        return "Other Current Assets"
+
+    # Noncurrent assets
+    if category == "Noncurrent Assets":
+        if "propertyplantandequipment" in tag_lower:
+            return "Property, Plant and Equipment"
+        if "goodwill" in tag_lower:
+            return "Goodwill"
+        if "intangible" in tag_lower:
+            return "Intangible Assets"
+        if "lease" in tag_lower:
+            return "Lease Assets"
+        if "investment" in tag_lower:
+            return "Long-Term Investments"
+        return "Other Noncurrent Assets"
+
+    # Current liabilities
+    if category == "Current Liabilities":
+        if "accountspayable" in tag_lower:
+            return "Accounts Payable"
+        if "debt" in tag_lower or "borrow" in tag_lower:
+            return "Short-Term Debt"
+        if "lease" in tag_lower:
+            return "Current Lease Liabilities"
+        if "tax" in tag_lower:
+            return "Current Tax Liabilities"
+        if "accrued" in tag_lower:
+            return "Accrued Expenses"
+        return "Other Current Liabilities"
+
+    # Noncurrent liabilities
+    if category == "Noncurrent Liabilities":
+        if "debt" in tag_lower or "borrow" in tag_lower:
+            return "Long-Term Debt"
+        if "lease" in tag_lower:
+            return "Long-Term Lease Liabilities"
+        if "tax" in tag_lower:
+            return "Deferred Tax Liabilities"
+        return "Other Noncurrent Liabilities"
+
+    if category == "Equity":
+        if "retainedearnings" in tag_lower:
+            return "Retained Earnings"
+        if "commonstock" in tag_lower:
+            return "Common Stock"
+        if "additionalpaidincapital" in tag_lower:
+            return "Additional Paid-In Capital"
+        return "Other Equity"
+
+    return category
+
+
+# ==================================================
 # BUILD BALANCE SHEET
 # ==================================================
 
 def build_balance_sheet(company_facts, filing):
 
-    rows = []
-
     usable_tags = get_usable_balance_sheet_tags()
+
+    rows = []
 
     for _, taxonomy_row in usable_tags.iterrows():
 
@@ -213,12 +291,25 @@ def build_balance_sheet(company_facts, filing):
             taxonomy_label if pd.notna(taxonomy_label) else tag
         )
 
+        # Keep reported totals distinct from their components
+        if tag in TOTAL_TAGS:
+            display_category = "Reported Totals"
+            classification = "Reported Total"
+        else:
+            display_category = category
+            classification = classify_balance_sheet_tag(
+                tag,
+                category
+            )
+
         rows.append({
-            "Category": category,
+            "Category": display_category,
             "Financial Statement Item": label,
             "Value": result["value"],
-            "XBRL Tag": result["tag"],
-            "Unit": result["unit"]
+            "XBRL Tag": tag,
+            "Unit": result["unit"],
+            "Classification": classification,
+            "Source": "Reported"
         })
 
     columns = [
@@ -226,7 +317,9 @@ def build_balance_sheet(company_facts, filing):
         "Financial Statement Item",
         "Value",
         "XBRL Tag",
-        "Unit"
+        "Unit",
+        "Classification",
+        "Source"
     ]
 
     if not rows:
@@ -295,28 +388,19 @@ def validate_balance_sheet(balance_sheet):
 
         return float(rows.iloc[0]["Value"])
 
-    def add_check(
-        name,
-        calculation,
-        actual,
-        expected,
-        status=None
-    ):
+    def add_check(name, calculation, actual, expected):
 
         difference = actual - expected
-
-        if status is None:
-            status = (
-                "PASS"
-                if abs(difference) <= tolerance
-                else "CHECK"
-            )
 
         results.append({
             "Accounting Check": name,
             "Calculation": calculation,
             "Difference": difference,
-            "Status": status
+            "Status": (
+                "PASS"
+                if abs(difference) <= tolerance
+                else "CHECK"
+            )
         })
 
     def unavailable(name):
@@ -344,107 +428,33 @@ def validate_balance_sheet(balance_sheet):
 
     # ASSETS
 
-    if total_assets is not None and current_assets is not None:
-
-        if noncurrent_assets is not None:
-
-            add_check(
-                "Total Assets",
-                "Current + Noncurrent = Total",
-                current_assets + noncurrent_assets,
-                total_assets
-            )
-
-        else:
-
-            inferred = total_assets - current_assets
-
-            results.append({
-                "Accounting Check": "Total Assets",
-                "Calculation": (
-                    f"Reported current assets: "
-                    f"${current_assets / 1e9:,.3f}bn + "
-                    f"Inferred noncurrent assets: "
-                    f"${inferred / 1e9:,.3f}bn"
-                ),
-                "Difference": 0,
-                "Status": "INFERRED"
-            })
-
+    if (
+        total_assets is not None
+        and current_assets is not None
+        and noncurrent_assets is not None
+    ):
+        add_check(
+            "Total Assets",
+            "Current Assets + Noncurrent Assets = Total Assets",
+            current_assets + noncurrent_assets,
+            total_assets
+        )
     else:
         unavailable("Total Assets")
 
-    # TOTAL LIABILITIES
-
-    liabilities_inferred = False
-
-    if (
-        total_liabilities is None
-        and total_assets is not None
-        and equity is not None
-    ):
-
-        total_liabilities = total_assets - equity
-        liabilities_inferred = True
-
-    # NONCURRENT LIABILITIES
-
-    if (
-        noncurrent_liabilities is None
-        and total_liabilities is not None
-        and current_liabilities is not None
-    ):
-
-        noncurrent_liabilities = (
-            total_liabilities - current_liabilities
-        )
-
-    # LIABILITY CHECK
+    # LIABILITIES
 
     if (
         total_liabilities is not None
         and current_liabilities is not None
+        and noncurrent_liabilities is not None
     ):
-
-        if liabilities_inferred:
-
-            results.append({
-                "Accounting Check": "Total Liabilities",
-                "Calculation": (
-                    "Total assets - Shareholders' equity = "
-                    f"${total_liabilities / 1e9:,.3f}bn (inferred)"
-                ),
-                "Difference": 0,
-                "Status": "INFERRED"
-            })
-
-        elif noncurrent_liabilities is not None:
-
-            add_check(
-                "Total Liabilities",
-                "Current + Noncurrent = Total",
-                current_liabilities + noncurrent_liabilities,
-                total_liabilities
-            )
-
-        else:
-
-            inferred = (
-                total_liabilities - current_liabilities
-            )
-
-            results.append({
-                "Accounting Check": "Total Liabilities",
-                "Calculation": (
-                    f"Reported current liabilities: "
-                    f"${current_liabilities / 1e9:,.3f}bn + "
-                    f"Inferred noncurrent liabilities: "
-                    f"${inferred / 1e9:,.3f}bn"
-                ),
-                "Difference": 0,
-                "Status": "INFERRED"
-            })
-
+        add_check(
+            "Total Liabilities",
+            "Current Liabilities + Noncurrent Liabilities = Total Liabilities",
+            current_liabilities + noncurrent_liabilities,
+            total_liabilities
+        )
     else:
         unavailable("Total Liabilities")
 
@@ -455,19 +465,12 @@ def validate_balance_sheet(balance_sheet):
         and equity is not None
         and total_assets is not None
     ):
-
         add_check(
             "Accounting Equation",
             "Total Liabilities + Shareholders' Equity = Total Assets",
             total_liabilities + equity,
-            total_assets,
-            status=(
-                "INFERRED"
-                if liabilities_inferred
-                else None
-            )
+            total_assets
         )
-
     else:
         unavailable("Accounting Equation")
 
@@ -477,14 +480,12 @@ def validate_balance_sheet(balance_sheet):
         liabilities_equity is not None
         and total_assets is not None
     ):
-
         add_check(
             "Liabilities and Equity",
             "Total Liabilities and Equity = Total Assets",
             liabilities_equity,
             total_assets
         )
-
     else:
         unavailable("Liabilities and Equity")
 
