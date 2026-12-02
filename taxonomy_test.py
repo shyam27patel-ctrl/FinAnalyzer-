@@ -1,6 +1,7 @@
 
 import streamlit as st
 import pandas as pd
+import re
 
 from sec_data import (
     get_company_tickers,
@@ -82,7 +83,6 @@ if search_term:
 
     search_upper = search_term.upper().strip()
 
-    # Support alternative column names
     column_mapping = {
         "symbol": "ticker",
         "name": "title",
@@ -109,21 +109,14 @@ if search_term:
     ]
 
     if missing_columns:
-
         st.error(
             f"Company data is missing columns: {missing_columns}"
         )
         st.stop()
 
-    companies_df["ticker"] = (
-        companies_df["ticker"].astype(str)
-    )
+    companies_df["ticker"] = companies_df["ticker"].astype(str)
+    companies_df["title"] = companies_df["title"].astype(str)
 
-    companies_df["title"] = (
-        companies_df["title"].astype(str)
-    )
-
-    # Exact ticker search
     exact_match = companies_df[
         companies_df["ticker"].str.upper() == search_upper
     ]
@@ -158,7 +151,6 @@ if search_term:
             selected_company = company_options[selected_label]
 
         else:
-
             st.warning("No matching company found.")
 
 
@@ -202,7 +194,6 @@ def bold_totals(row):
 
     important_items = [
 
-        # Balance sheet totals
         "total assets",
         "total current assets",
         "total noncurrent assets",
@@ -219,7 +210,6 @@ def bold_totals(row):
         "total liabilities and shareholders' equity",
         "total liabilities and shareholders’ equity",
 
-        # Income statement subtotals
         "gross profit",
         "total operating expenses",
         "operating income",
@@ -228,7 +218,6 @@ def bold_totals(row):
     ]
 
     if item in important_items:
-
         return ["font-weight: bold"] * len(row)
 
     return [""] * len(row)
@@ -275,7 +264,7 @@ def display_section(title, data):
 
 
 # ==================================================
-# BALANCE SHEET
+# BALANCE SHEET DISPLAY
 # ==================================================
 
 def display_balance_sheet(balance_sheet):
@@ -284,30 +273,24 @@ def display_balance_sheet(balance_sheet):
 
     category_groups = [
 
-        (
-            "Current Assets",
-            ["Current Assets"]
-        ),
+        ("Current Assets", ["Current Assets"]),
 
-        (
-            "Non-Current Assets",
-            ["Noncurrent Assets", "Non-Current Assets"]
-        ),
+        ("Non-Current Assets", [
+            "Noncurrent Assets",
+            "Non-Current Assets"
+        ]),
 
-        (
-            "Current Liabilities",
-            ["Current Liabilities"]
-        ),
+        ("Current Liabilities", ["Current Liabilities"]),
 
-        (
-            "Non-Current Liabilities",
-            ["Noncurrent Liabilities", "Non-Current Liabilities"]
-        ),
+        ("Non-Current Liabilities", [
+            "Noncurrent Liabilities",
+            "Non-Current Liabilities"
+        ]),
 
-        (
-            "Shareholders' Equity",
-            ["Equity", "Stockholders' Equity"]
-        )
+        ("Shareholders' Equity", [
+            "Equity",
+            "Stockholders' Equity"
+        ])
 
     ]
 
@@ -328,7 +311,6 @@ def display_balance_sheet(balance_sheet):
 
             displayed_categories.extend(categories)
 
-    # Display any remaining categories
     remaining_categories = (
         balance_sheet[
             ~balance_sheet["Category"].isin(displayed_categories)
@@ -350,7 +332,7 @@ def display_balance_sheet(balance_sheet):
 
 
 # ==================================================
-# INCOME STATEMENT
+# INCOME STATEMENT DISPLAY
 # ==================================================
 
 def display_income_statement(income_statement):
@@ -359,69 +341,42 @@ def display_income_statement(income_statement):
 
     sections = [
 
-        (
-            "Revenue",
-            ["Revenue"]
-        ),
+        ("Revenue", ["Revenue"]),
 
-        (
-            "Cost of Sales",
-            [
-                "Cost of Revenue",
-                "Cost of Goods and Services Sold"
-            ]
-        ),
+        ("Cost of Sales", [
+            "Cost of Revenue",
+            "Cost of Goods and Services Sold"
+        ]),
 
-        (
-            "Gross Profit",
-            ["Gross Profit"]
-        ),
+        ("Gross Profit", ["Gross Profit"]),
 
-        (
-            "Operating Expenses",
-            [
-                "Research and Development",
-                "Selling, General and Administrative",
-                "Total Operating Expenses",
-                "Operating Expenses"
-            ]
-        ),
+        ("Operating Expenses", [
+            "Research and Development",
+            "Selling, General and Administrative",
+            "Total Operating Expenses",
+            "Operating Expenses"
+        ]),
 
-        (
-            "Operating Income",
-            ["Operating Income"]
-        ),
+        ("Operating Income", ["Operating Income"]),
 
-        (
-            "Non-Operating Items",
-            [
-                "Other Income/(Expense), Net",
-                "Non-Operating Income/Expense"
-            ]
-        ),
+        ("Non-Operating Items", [
+            "Other Income/(Expense), Net",
+            "Non-Operating Income/Expense"
+        ]),
 
-        (
-            "Income Before Tax",
-            ["Income Before Tax"]
-        ),
+        ("Income Before Tax", ["Income Before Tax"]),
 
-        (
-            "Income Tax and Net Income",
-            [
-                "Income Tax Expense",
-                "Net Income"
-            ]
-        ),
+        ("Income Tax and Net Income", [
+            "Income Tax Expense",
+            "Net Income"
+        ]),
 
-        (
-            "Earnings Per Share",
-            [
-                "Earnings Per Share - Basic",
-                "Earnings Per Share - Diluted",
-                "EPS Basic",
-                "EPS Diluted"
-            ]
-        )
+        ("Earnings Per Share", [
+            "Earnings Per Share - Basic",
+            "Earnings Per Share - Diluted",
+            "EPS Basic",
+            "EPS Diluted"
+        ])
 
     ]
 
@@ -442,7 +397,6 @@ def display_income_statement(income_statement):
 
             displayed_items.extend(labels)
 
-    # Display remaining items
     remaining_data = income_statement[
         ~income_statement["Financial Statement Item"].isin(
             displayed_items
@@ -455,6 +409,471 @@ def display_income_statement(income_statement):
             "Other Income Statement Items",
             remaining_data
         )
+
+
+# ==================================================
+# RATIO DATA EXTRACTION
+# ==================================================
+
+def normalize_text(value):
+
+    return re.sub(
+        r"[^a-z0-9]",
+        "",
+        str(value).lower()
+    )
+
+
+def get_fact_value(data, candidate_tags, candidate_labels=None):
+
+    if candidate_labels is None:
+        candidate_labels = []
+
+    if data.empty:
+        return None
+
+    # Find using the XBRL tag first
+    if "XBRL Tag" in data.columns:
+
+        for candidate in candidate_tags:
+
+            target = normalize_text(candidate)
+
+            for _, row in data.iterrows():
+
+                actual = normalize_text(row["XBRL Tag"])
+
+                if actual == target or actual.endswith(target):
+                    try:
+                        return float(row["Value"])
+                    except (ValueError, TypeError):
+                        pass
+
+    # Fall back to the displayed financial statement label
+    if "Financial Statement Item" in data.columns:
+
+        for candidate in candidate_labels:
+
+            target = normalize_text(candidate)
+
+            for _, row in data.iterrows():
+
+                actual = normalize_text(
+                    row["Financial Statement Item"]
+                )
+
+                if actual == target:
+
+                    try:
+                        return float(row["Value"])
+                    except (ValueError, TypeError):
+                        pass
+
+    return None
+
+
+def safe_divide(numerator, denominator):
+
+    if numerator is None or denominator is None:
+        return None
+
+    if denominator == 0:
+        return None
+
+    return numerator / denominator
+
+
+# ==================================================
+# CALCULATE FINANCIAL RATIOS
+# ==================================================
+
+def calculate_ratios(balance_sheet, income_statement):
+
+    # Balance sheet figures
+
+    current_assets = get_fact_value(
+        balance_sheet,
+        ["AssetsCurrent"],
+        ["Current Assets", "Total Current Assets"]
+    )
+
+    current_liabilities = get_fact_value(
+        balance_sheet,
+        ["LiabilitiesCurrent"],
+        ["Current Liabilities", "Total Current Liabilities"]
+    )
+
+    cash = get_fact_value(
+        balance_sheet,
+        ["CashAndCashEquivalentsAtCarryingValue"],
+        ["Cash and Cash Equivalents"]
+    )
+
+    marketable_securities = get_fact_value(
+        balance_sheet,
+        [
+            "MarketableSecuritiesCurrent",
+            "ShortTermInvestments",
+            "ShortTermInvestmentsCurrent",
+            "AvailableForSaleSecuritiesCurrent"
+        ],
+        [
+            "Current Marketable Securities",
+            "Short-Term Investments",
+            "Marketable Securities, Current"
+        ]
+    )
+
+    receivables = get_fact_value(
+        balance_sheet,
+        [
+            "AccountsReceivableNetCurrent",
+            "AccountsNotesAndLoansReceivableNetCurrent"
+        ],
+        [
+            "Accounts Receivable",
+            "Accounts Receivable, Net, Current"
+        ]
+    )
+
+    total_assets = get_fact_value(
+        balance_sheet,
+        ["Assets"],
+        ["Total Assets"]
+    )
+
+    total_liabilities = get_fact_value(
+        balance_sheet,
+        ["Liabilities"],
+        ["Total Liabilities"]
+    )
+
+    equity = get_fact_value(
+        balance_sheet,
+        ["StockholdersEquity"],
+        [
+            "Total Stockholders' Equity",
+            "Total Stockholders’ Equity",
+            "Stockholders' Equity",
+            "Shareholders' Equity"
+        ]
+    )
+
+    inventory = get_fact_value(
+        balance_sheet,
+        [
+            "InventoryNet",
+            "InventoriesNet",
+            "InventoryFinishedGoodsNetOfReserves"
+        ],
+        [
+            "Inventory",
+            "Inventories",
+            "Inventory, Net"
+        ]
+    )
+
+    # Income statement figures
+
+    revenue = get_fact_value(
+        income_statement,
+        [
+            "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "SalesRevenueNet",
+            "Revenues"
+        ],
+        ["Revenue", "Total Revenue", "Net Sales"]
+    )
+
+    cost_of_revenue = get_fact_value(
+        income_statement,
+        [
+            "CostOfGoodsAndServicesSold",
+            "CostOfRevenue",
+            "CostOfGoodsSold"
+        ],
+        ["Cost of Revenue", "Cost of Goods and Services Sold"]
+    )
+
+    gross_profit = get_fact_value(
+        income_statement,
+        ["GrossProfit"],
+        ["Gross Profit"]
+    )
+
+    operating_income = get_fact_value(
+        income_statement,
+        ["OperatingIncomeLoss"],
+        ["Operating Income"]
+    )
+
+    net_income = get_fact_value(
+        income_statement,
+        ["NetIncomeLoss"],
+        ["Net Income"]
+    )
+
+    # If gross profit is not separately available, calculate it
+    if gross_profit is None and revenue is not None and cost_of_revenue is not None:
+        gross_profit = revenue - cost_of_revenue
+
+    # Quick ratio components
+    quick_assets = None
+
+    if (
+        cash is not None
+        and marketable_securities is not None
+        and receivables is not None
+    ):
+        quick_assets = (
+            cash
+            + marketable_securities
+            + receivables
+        )
+
+    # Cash ratio components
+    cash_assets = None
+
+    if cash is not None and marketable_securities is not None:
+        cash_assets = cash + marketable_securities
+
+    # Calculate all ratios
+    ratios = [
+
+        {
+            "Category": "Liquidity",
+            "Ratio": "Current Ratio",
+            "Value": safe_divide(
+                current_assets,
+                current_liabilities
+            ),
+            "Format": "x",
+            "Formula": "Current Assets ÷ Current Liabilities"
+        },
+
+        {
+            "Category": "Liquidity",
+            "Ratio": "Quick Ratio",
+            "Value": safe_divide(
+                quick_assets,
+                current_liabilities
+            ),
+            "Format": "x",
+            "Formula": "(Cash + Marketable Securities + Receivables) ÷ Current Liabilities"
+        },
+
+        {
+            "Category": "Liquidity",
+            "Ratio": "Cash Ratio",
+            "Value": safe_divide(
+                cash_assets,
+                current_liabilities
+            ),
+            "Format": "x",
+            "Formula": "(Cash + Current Marketable Securities) ÷ Current Liabilities"
+        },
+
+        {
+            "Category": "Profitability",
+            "Ratio": "Gross Profit Margin",
+            "Value": safe_divide(
+                gross_profit,
+                revenue
+            ),
+            "Format": "%",
+            "Formula": "Gross Profit ÷ Revenue"
+        },
+
+        {
+            "Category": "Profitability",
+            "Ratio": "Operating Profit Margin",
+            "Value": safe_divide(
+                operating_income,
+                revenue
+            ),
+            "Format": "%",
+            "Formula": "Operating Income ÷ Revenue"
+        },
+
+        {
+            "Category": "Profitability",
+            "Ratio": "Net Profit Margin",
+            "Value": safe_divide(
+                net_income,
+                revenue
+            ),
+            "Format": "%",
+            "Formula": "Net Income ÷ Revenue"
+        },
+
+        {
+            "Category": "Profitability",
+            "Ratio": "Return on Assets (ROA)",
+            "Value": safe_divide(
+                net_income,
+                total_assets
+            ),
+            "Format": "%",
+            "Formula": "Net Income ÷ Total Assets"
+        },
+
+        {
+            "Category": "Profitability",
+            "Ratio": "Return on Equity (ROE)",
+            "Value": safe_divide(
+                net_income,
+                equity
+            ),
+            "Format": "%",
+            "Formula": "Net Income ÷ Shareholders' Equity"
+        },
+
+        {
+            "Category": "Efficiency",
+            "Ratio": "Total Asset Turnover",
+            "Value": safe_divide(
+                revenue,
+                total_assets
+            ),
+            "Format": "x",
+            "Formula": "Revenue ÷ Total Assets"
+        },
+
+        {
+            "Category": "Efficiency",
+            "Ratio": "Inventory Turnover",
+            "Value": safe_divide(
+                cost_of_revenue,
+                inventory
+            ),
+            "Format": "x",
+            "Formula": "Cost of Revenue ÷ Inventory"
+        },
+
+        {
+            "Category": "Solvency",
+            "Ratio": "Liabilities-to-Equity",
+            "Value": safe_divide(
+                total_liabilities,
+                equity
+            ),
+            "Format": "x",
+            "Formula": "Total Liabilities ÷ Shareholders' Equity"
+        },
+
+        {
+            "Category": "Solvency",
+            "Ratio": "Liabilities-to-Assets",
+            "Value": safe_divide(
+                total_liabilities,
+                total_assets
+            ),
+            "Format": "%",
+            "Formula": "Total Liabilities ÷ Total Assets"
+        }
+
+    ]
+
+    return pd.DataFrame(ratios)
+
+
+# ==================================================
+# DISPLAY FINANCIAL RATIOS
+# ==================================================
+
+def display_ratios(balance_sheet, income_statement):
+
+    st.markdown("## Financial Ratios")
+
+    st.caption(
+        "Ratios are calculated using figures extracted from "
+        "the latest annual SEC filing. Closing balance sheet "
+        "figures are used rather than average balances."
+    )
+
+    ratios = calculate_ratios(
+        balance_sheet,
+        income_statement
+    )
+
+    categories = [
+        "Liquidity",
+        "Profitability",
+        "Efficiency",
+        "Solvency"
+    ]
+
+    for category in categories:
+
+        st.markdown(f"### {category}")
+
+        category_data = ratios[
+            ratios["Category"] == category
+        ]
+
+        columns = st.columns(3)
+
+        for index, (_, ratio) in enumerate(
+            category_data.iterrows()
+        ):
+
+            with columns[index % 3]:
+
+                value = ratio["Value"]
+
+                if pd.isna(value):
+
+                    display_value = "Unavailable"
+
+                elif ratio["Format"] == "%":
+
+                    display_value = f"{value * 100:.2f}%"
+
+                else:
+
+                    display_value = f"{value:.2f}x"
+
+                st.metric(
+                    label=ratio["Ratio"],
+                    value=display_value
+                )
+
+                st.caption(
+                    f"Formula: {ratio['Formula']}"
+                )
+
+        st.divider()
+
+    # Full ratio table
+    st.markdown("### Ratio Summary")
+
+    summary = ratios.copy()
+
+    summary["Result"] = summary.apply(
+        lambda row: (
+            "Unavailable"
+            if pd.isna(row["Value"])
+            else (
+                f"{row['Value'] * 100:.2f}%"
+                if row["Format"] == "%"
+                else f"{row['Value']:.2f}x"
+            )
+        ),
+        axis=1
+    )
+
+    st.dataframe(
+        summary[
+            [
+                "Category",
+                "Ratio",
+                "Result",
+                "Formula"
+            ]
+        ],
+        use_container_width=True,
+        hide_index=True
+    )
 
 
 # ==================================================
@@ -548,13 +967,14 @@ if selected_company:
         )
 
         # ------------------------------------------
-        # FINANCIAL STATEMENT TABS
+        # THREE MAIN TABS
         # ------------------------------------------
 
-        balance_tab, income_tab = st.tabs(
+        balance_tab, income_tab, ratios_tab = st.tabs(
             [
                 "Balance Sheet",
-                "Income Statement"
+                "Income Statement",
+                "Financial Ratios"
             ]
         )
 
@@ -567,6 +987,13 @@ if selected_company:
         with income_tab:
 
             display_income_statement(
+                income_statement
+            )
+
+        with ratios_tab:
+
+            display_ratios(
+                balance_sheet,
                 income_statement
             )
 
