@@ -609,7 +609,17 @@ def display_section(title, data):
     st.dataframe(
         styled_display,
         use_container_width=True,
-        hide_index=True
+        hide_index=True,
+        column_config={
+            "Financial Statement Item": st.column_config.TextColumn(
+                label=" ",
+                width="large"
+            ),
+            "Reported Value": st.column_config.TextColumn(
+                label=" ",
+                width="medium"
+            )
+        }
     )
 
 
