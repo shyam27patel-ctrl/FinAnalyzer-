@@ -355,10 +355,23 @@ def display_company_comparison(companies_df, calculate_ratios):
         "annual SEC Form 10-K filings."
     )
 
-    st.info(
-        "Company 1 is displayed on the left of the central zero line. "
-        "Company 2 is displayed on the right. The direction indicates "
-        "which company is being compared, not whether a figure is good or bad."
+    # UPDATED: Darker blue-grey explanatory text.
+
+    st.markdown(
+        """
+        <div style="
+            color: #b9d5e9;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 16px;
+        ">
+            Company 1 is displayed on the left of the central zero line.
+            Company 2 is displayed on the right. The direction indicates
+            which company is being compared, not whether a figure is good
+            or bad.
+        </div>
+        """,
+        unsafe_allow_html=True
     )
 
     # --------------------------------------------------
@@ -520,6 +533,25 @@ def display_company_comparison(companies_df, calculate_ratios):
             "These companies have different financial reporting dates. "
             "The comparison uses each company's latest available annual "
             "filing, so the reporting periods may not be directly aligned."
+        )
+
+        # UPDATED: Display the reporting-date explanation in blue-grey.
+
+        st.markdown(
+            """
+            <div style="
+                color: #b9d5e9;
+                font-size: 14px;
+                line-height: 1.6;
+                margin-top: -12px;
+                margin-bottom: 16px;
+            ">
+                These companies have different financial reporting dates.
+                The comparison uses each company's latest available annual
+                filing, so the reporting periods may not be directly aligned.
+            </div>
+            """,
+            unsafe_allow_html=True
         )
 
     else:
