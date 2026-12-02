@@ -1,80 +1,12 @@
 
 import pandas as pd
 
+from xbrl_taxonomy import get_usable_balance_sheet_tags
 
-# ==========================================
-# FINANCIAL STATEMENT TAG MAPPINGS
-# ==========================================
 
-BALANCE_SHEET_TAGS = {
-    "Cash and Cash Equivalents": [
-        "CashAndCashEquivalentsAtCarryingValue",
-        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
-    ],
-    "Short-Term Investments": [
-        "ShortTermInvestments",
-        "AvailableForSaleSecuritiesCurrent"
-    ],
-    "Accounts Receivable": [
-        "AccountsReceivableNetCurrent",
-        "ReceivablesNetCurrent"
-    ],
-    "Inventory": [
-        "InventoryNet"
-    ],
-    "Other Current Assets": [
-        "OtherCurrentAssets"
-    ],
-    "Total Current Assets": [
-        "AssetsCurrent"
-    ],
-    "Property, Plant and Equipment": [
-        "PropertyPlantAndEquipmentNet"
-    ],
-    "Operating Lease Assets": [
-        "OperatingLeaseRightOfUseAsset"
-    ],
-    "Goodwill": [
-        "Goodwill"
-    ],
-    "Other Non-Current Assets": [
-        "OtherAssetsNoncurrent"
-    ],
-    "Total Assets": [
-        "Assets"
-    ],
-    "Accounts Payable": [
-        "AccountsPayableCurrent"
-    ],
-    "Accrued Liabilities": [
-        "AccruedLiabilitiesCurrent"
-    ],
-    "Short-Term Debt": [
-        "ShortTermBorrowings",
-        "ShortTermDebtCurrent",
-        "LongTermDebtCurrent"
-    ],
-    "Total Current Liabilities": [
-        "LiabilitiesCurrent"
-    ],
-    "Long-Term Debt": [
-        "LongTermDebtNoncurrent",
-        "LongTermDebt"
-    ],
-    "Other Non-Current Liabilities": [
-        "OtherLiabilitiesNoncurrent"
-    ],
-    "Total Liabilities": [
-        "Liabilities"
-    ],
-    "Stockholders' Equity": [
-        "StockholdersEquity"
-    ],
-    "Total Liabilities and Equity": [
-        "LiabilitiesAndStockholdersEquity"
-    ]
-}
-
+# ==================================================
+# INCOME STATEMENT TAG MAPPINGS
+# ==================================================
 
 INCOME_STATEMENT_TAGS = {
     "Revenue": [
@@ -125,12 +57,11 @@ INCOME_STATEMENT_TAGS = {
 }
 
 
-# ==========================================
+# ==================================================
 # SEC FACT EXTRACTION
-# ==========================================
+# ==================================================
 
 def get_us_gaap_facts(company_facts):
-    """Return the US GAAP facts from SEC Company Facts."""
 
     return company_facts.get("facts", {}).get("us-gaap", {})
 
@@ -141,12 +72,8 @@ def find_financial_fact(
     candidate_tags,
     statement_type
 ):
-    """
-    Find a financial fact from the latest 10-K.
 
-    Balance sheet: instant facts.
-    Income statement: annual duration facts.
-    """
+    from datetime import date
 
     gaap_facts = get_us_gaap_facts(company_facts)
 
@@ -175,7 +102,7 @@ def find_financial_fact(
                 if record.get("form") != "10-K":
                     continue
 
-                # Balance sheet facts are measured at a date.
+                # Balance sheet: point-in-time figures
                 if statement_type == "instant":
 
                     if "start" in record:
@@ -183,15 +110,13 @@ def find_financial_fact(
 
                     matching_records.append(record)
 
-                # Income statement facts cover a period.
+                # Income statement: annual figures
                 elif statement_type == "duration":
 
                     start_date = record.get("start")
 
                     if not start_date:
                         continue
-
-                    from datetime import date
 
                     start = date.fromisoformat(start_date)
                     end = date.fromisoformat(report_date)
@@ -203,8 +128,8 @@ def find_financial_fact(
 
             if matching_records:
 
-                # Prefer the duration closest to one year.
                 if statement_type == "duration":
+
                     matching_records.sort(
                         key=lambda x: abs(
                             (
@@ -215,6 +140,7 @@ def find_financial_fact(
                     )
 
                 else:
+
                     matching_records.sort(
                         key=lambda x: x.get("filed", ""),
                         reverse=True
@@ -231,20 +157,31 @@ def find_financial_fact(
     return None
 
 
-# ==========================================
-# BUILD BALANCE SHEET
-# ==========================================
+# ==================================================
+# BUILD DYNAMIC BALANCE SHEET
+# ==================================================
 
 def build_balance_sheet(company_facts, filing):
 
     rows = []
 
-    for label, tags in BALANCE_SHEET_TAGS.items():
+    gaap_facts = get_us_gaap_facts(company_facts)
+
+    # Load the official taxonomy balance sheet tags
+    taxonomy_tags = get_usable_balance_sheet_tags()
+
+    for _, concept in taxonomy_tags.iterrows():
+
+        tag = concept["Tag"]
+
+        # Only check concepts actually reported by the company
+        if tag not in gaap_facts:
+            continue
 
         result = find_financial_fact(
             company_facts,
             filing,
-            tags,
+            [tag],
             "instant"
         )
 
@@ -252,18 +189,67 @@ def build_balance_sheet(company_facts, filing):
             continue
 
         rows.append({
-            "Financial Statement Item": label,
+            "Category": concept["Category"],
+            "Financial Statement Item": (
+                concept["Label"]
+                if pd.notna(concept["Label"])
+                else tag
+            ),
             "Value": result["value"],
             "XBRL Tag": result["tag"],
             "Unit": result["unit"]
         })
 
-    return pd.DataFrame(rows)
+    balance_sheet = pd.DataFrame(rows)
+
+    if not balance_sheet.empty:
+
+        # Remove any duplicate XBRL concepts
+        balance_sheet = balance_sheet.drop_duplicates(
+            subset=["XBRL Tag"]
+        )
+
+        # Sort into balance sheet categories
+        category_order = [
+            "Current Assets",
+            "Noncurrent Assets",
+            "Total Assets",
+            "Current Liabilities",
+            "Noncurrent Liabilities",
+            "Total Liabilities",
+            "Temporary Equity",
+            "Redeemable Noncontrolling Interests",
+            "Noncontrolling Interests",
+            "Equity",
+            "Partnership and Member Equity",
+            "Total Liabilities and Equity",
+            "Other / Specialist"
+        ]
+
+        balance_sheet["Category Order"] = (
+            balance_sheet["Category"].map(
+                {
+                    category: index
+                    for index, category in enumerate(category_order)
+                }
+            ).fillna(len(category_order))
+        )
+
+        balance_sheet = (
+            balance_sheet
+            .sort_values(
+                ["Category Order", "Financial Statement Item"]
+            )
+            .drop(columns=["Category Order"])
+            .reset_index(drop=True)
+        )
+
+    return balance_sheet
 
 
-# ==========================================
+# ==================================================
 # BUILD INCOME STATEMENT
-# ==========================================
+# ==================================================
 
 def build_income_statement(company_facts, filing):
 
