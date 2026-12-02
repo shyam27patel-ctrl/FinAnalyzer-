@@ -560,10 +560,12 @@ def display_company_comparison(companies_df, calculate_ratios):
 
         financial_rows.append({
             "Financial Metric": metric,
+
             company_a_label: (
                 value_a / 1_000_000_000
                 if value_a is not None else None
             ),
+
             company_b_label: (
                 value_b / 1_000_000_000
                 if value_b is not None else None
@@ -707,7 +709,9 @@ def display_company_comparison(companies_df, calculate_ratios):
                 "percentage" if ratio_format == "%" else "number"
             )
 
-        # Exact ratio table
+        # --------------------------------------------------
+        # EXACT RATIO TABLE
+        # --------------------------------------------------
 
         table = category_data[
             [
@@ -717,6 +721,18 @@ def display_company_comparison(companies_df, calculate_ratios):
                 "Formula"
             ]
         ].copy()
+
+        # FIX: Make company columns capable of holding formatted text.
+        # This prevents Pandas from raising a TypeError when strings
+        # such as "12.50%" or "1.25x" replace numeric values.
+
+        table[company_a_label] = table[
+            company_a_label
+        ].astype("object")
+
+        table[company_b_label] = table[
+            company_b_label
+        ].astype("object")
 
         for _, row in category_data.iterrows():
 
@@ -728,12 +744,15 @@ def display_company_comparison(companies_df, calculate_ratios):
                 value = row[label]
 
                 if pd.isna(value):
+
                     formatted = "N/A"
 
                 elif ratio_format == "%":
+
                     formatted = f"{value * 100:.2f}%"
 
                 else:
+
                     formatted = f"{value:.2f}x"
 
                 table.loc[
