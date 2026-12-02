@@ -709,7 +709,7 @@ def bold_totals(row):
 # DISPLAY FINANCIAL STATEMENT SECTION
 # ==================================================
 
-def display_section(title, data):
+def display_section(title, data, show_classification=False):
 
     if data is None or data.empty:
         return
@@ -721,15 +721,29 @@ def display_section(title, data):
     display["Reported Value"] = display.apply(
         lambda row: format_value(
             row["Value"],
-            row["Unit"]
+            row.get("Unit", None)
         ),
         axis=1
     )
 
+    columns_to_show = ["Financial Statement Item"]
+
+    if show_classification and "Classification" in display.columns:
+
+        display["Account Classification"] = (
+            display["Classification"]
+            .fillna("Unclassified")
+            .replace("", "Unclassified")
+        )
+
+        columns_to_show.append("Account Classification")
+
+    columns_to_show.append("Reported Value")
+
     display = display[
         [
-            "Financial Statement Item",
-            "Reported Value"
+            column for column in columns_to_show
+            if column in display.columns
         ]
     ]
 
@@ -738,20 +752,26 @@ def display_section(title, data):
         axis=1
     )
 
+    column_config = {
+        "Financial Statement Item": st.column_config.TextColumn(
+            label="Financial Statement Item",
+            width="large"
+        ),
+        "Account Classification": st.column_config.TextColumn(
+            label="Account Classification",
+            width="medium"
+        ),
+        "Reported Value": st.column_config.TextColumn(
+            label="Reported Value",
+            width="medium"
+        )
+    }
+
     st.dataframe(
         styled_display,
         use_container_width=True,
         hide_index=True,
-        column_config={
-            "Financial Statement Item": st.column_config.TextColumn(
-                label=" ",
-                width="large"
-            ),
-            "Reported Value": st.column_config.TextColumn(
-                label=" ",
-                width="medium"
-            )
-        }
+        column_config=column_config
     )
 
 
@@ -761,24 +781,71 @@ def display_section(title, data):
 
 def display_balance_sheet(balance_sheet):
 
+    if balance_sheet is None or balance_sheet.empty:
+
+        st.warning(
+            "No balance sheet information was found for this filing."
+        )
+        return
+
+    st.markdown(
+        "### Reported Balance Sheet Totals"
+    )
+
+    st.caption(
+        "These are reported XBRL totals from the company's filing. "
+        "They are not calculated estimates."
+    )
+
+    # Display reported totals first.
+    if "Category" in balance_sheet.columns:
+
+        totals_data = balance_sheet[
+            balance_sheet["Category"].astype(str).str.lower().isin(
+                ["reported totals", "total", "totals"]
+            )
+        ].copy()
+
+    else:
+        totals_data = pd.DataFrame()
+
+    if not totals_data.empty:
+
+        display_section(
+            "Key Totals",
+            totals_data,
+            show_classification=True
+        )
+
+    # Display the main balance sheet sections.
     category_groups = [
-        ("Current Assets", ["Current Assets"]),
-        ("Non-Current Assets", [
-            "Noncurrent Assets",
-            "Non-Current Assets"
-        ]),
-        ("Current Liabilities", ["Current Liabilities"]),
-        ("Non-Current Liabilities", [
-            "Noncurrent Liabilities",
-            "Non-Current Liabilities"
-        ]),
-        ("Shareholders' Equity", [
-            "Equity",
-            "Stockholders' Equity"
-        ])
+        (
+            "Current Assets",
+            ["Current Assets"]
+        ),
+        (
+            "Non-Current Assets",
+            ["Noncurrent Assets", "Non-Current Assets"]
+        ),
+        (
+            "Current Liabilities",
+            ["Current Liabilities"]
+        ),
+        (
+            "Non-Current Liabilities",
+            ["Noncurrent Liabilities", "Non-Current Liabilities"]
+        ),
+        (
+            "Shareholders' Equity",
+            ["Equity", "Stockholders' Equity"]
+        )
     ]
 
-    displayed_categories = []
+    displayed_categories = [
+        "reported totals",
+        "total",
+        "totals"
+    ]
 
     for section_title, categories in category_groups:
 
@@ -788,24 +855,51 @@ def display_balance_sheet(balance_sheet):
 
         if not section_data.empty:
 
-            display_section(section_title, section_data)
-            displayed_categories.extend(categories)
+            display_section(
+                section_title,
+                section_data,
+                show_classification=True
+            )
 
-    remaining_categories = (
-        balance_sheet[
-            ~balance_sheet["Category"].isin(displayed_categories)
-        ]["Category"]
-        .dropna()
-        .unique()
+            displayed_categories.extend(
+                [category.lower() for category in categories]
+            )
+
+    # Display any additional categories rather than silently
+    # removing information that may be relevant for a company.
+    remaining_data = balance_sheet[
+        ~balance_sheet["Category"].astype(str).str.lower().isin(
+            displayed_categories
+        )
+    ].copy()
+
+    if not remaining_data.empty:
+
+        remaining_categories = (
+            remaining_data["Category"]
+            .dropna()
+            .unique()
+        )
+
+        for category in remaining_categories:
+
+            section_data = remaining_data[
+                remaining_data["Category"] == category
+            ].copy()
+
+            if not section_data.empty:
+
+                display_section(
+                    str(category),
+                    section_data,
+                    show_classification=True
+                )
+
+    st.caption(
+        "Account classifications are automated descriptions of "
+        "the reported XBRL concepts. They should be checked against "
+        "the original SEC filing when interpreting unusual accounts."
     )
-
-    for category in remaining_categories:
-
-        section_data = balance_sheet[
-            balance_sheet["Category"] == category
-        ].copy()
-
-        display_section(str(category), section_data)
 
 
 # ==================================================
@@ -1273,7 +1367,8 @@ def build_sherlock_context(
                 "Value",
                 "Unit",
                 "Category",
-                "XBRL Tag"
+                "XBRL Tag",
+                "Classification"
             ]
             if col in balance_sheet.columns
         ]
