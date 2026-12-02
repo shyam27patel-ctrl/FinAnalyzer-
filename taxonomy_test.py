@@ -14,9 +14,10 @@ from financial_analysis import (
     validate_balance_sheet
 )
 
-# --------------------------------------------------
+
+# ==================================================
 # PAGE SETTINGS
-# --------------------------------------------------
+# ==================================================
 
 st.set_page_config(
     page_title="FinAnalyzer",
@@ -33,9 +34,9 @@ st.write(
 )
 
 
-# --------------------------------------------------
+# ==================================================
 # LOAD COMPANY DIRECTORY
-# --------------------------------------------------
+# ==================================================
 
 @st.cache_data(ttl=86400)
 def load_companies():
@@ -44,17 +45,19 @@ def load_companies():
 
 
 try:
+
     companies = load_companies()
 
 except Exception as e:
+
     st.error("Unable to load the SEC company directory.")
     st.exception(e)
     st.stop()
 
 
-# --------------------------------------------------
+# ==================================================
 # COMPANY SEARCH
-# --------------------------------------------------
+# ==================================================
 
 company_search = st.text_input(
     "Search by company name or ticker",
@@ -103,12 +106,13 @@ if company_search.strip():
             selected_company = options[selected_option]
 
         else:
+
             st.warning("No matching company found.")
 
 
-# --------------------------------------------------
+# ==================================================
 # FORMAT FINANCIAL STATEMENTS
-# --------------------------------------------------
+# ==================================================
 
 def format_statement(data):
 
@@ -123,6 +127,7 @@ def format_statement(data):
         unit = row["Unit"]
 
         if unit == "USD":
+
             return f"${value / 1_000_000_000:,.3f}bn"
 
         elif "share" in unit.lower():
@@ -133,6 +138,7 @@ def format_statement(data):
             return f"{value:,.0f}"
 
         else:
+
             return f"{value:,.2f} {unit}"
 
     display["Reported Value"] = display.apply(
@@ -149,9 +155,9 @@ def format_statement(data):
     ]
 
 
-# --------------------------------------------------
+# ==================================================
 # ANALYSE COMPANY
-# --------------------------------------------------
+# ==================================================
 
 if st.button(
     "Analyse Company",
@@ -172,6 +178,7 @@ if st.button(
             filing = get_latest_10k(cik)
 
             if filing is None:
+
                 st.error("No recent 10-K filing was found.")
                 st.stop()
 
@@ -312,6 +319,13 @@ if st.button(
 
                     st.success(
                         f"✓ {check_name}: {calculation}"
+                    )
+
+                elif status == "INFERRED":
+
+                    st.info(
+                        f"ℹ️ {check_name}: {calculation} "
+                        "(Noncurrent figure inferred, not separately reported.)"
                     )
 
                 elif status == "CHECK":
