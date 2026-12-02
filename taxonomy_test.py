@@ -773,36 +773,6 @@ def display_ratios(balance_sheet, income_statement):
                     f"Formula: {ratio['Formula']}"
                 )
 
-    st.markdown("#### Complete Ratio Summary")
-
-    summary = ratios.copy()
-
-    summary["Result"] = summary.apply(
-        lambda row: (
-            "Unavailable"
-            if pd.isna(row["Value"])
-            else (
-                f"{row['Value'] * 100:.2f}%"
-                if row["Format"] == "%"
-                else f"{row['Value']:.2f}x"
-            )
-        ),
-        axis=1
-    )
-
-    st.dataframe(
-        summary[
-            [
-                "Category",
-                "Ratio",
-                "Result",
-                "Formula"
-            ]
-        ],
-        use_container_width=True,
-        hide_index=True
-    )
-
 
 # ==================================================
 # MAIN DASHBOARD
