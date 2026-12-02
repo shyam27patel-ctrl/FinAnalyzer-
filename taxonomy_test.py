@@ -2,6 +2,7 @@
 import streamlit as st
 import pandas as pd
 import re
+from openai import OpenAI
 
 from sec_data import (
     get_company_tickers,
@@ -34,6 +35,15 @@ if "selected_company" not in st.session_state:
 
 if "generate_dashboard" not in st.session_state:
     st.session_state.generate_dashboard = False
+
+if "balance_sheet" not in st.session_state:
+    st.session_state.balance_sheet = None
+
+if "income_statement" not in st.session_state:
+    st.session_state.income_statement = None
+
+if "filing" not in st.session_state:
+    st.session_state.filing = None
 
 
 # ==================================================
@@ -161,8 +171,6 @@ div[data-testid="stDataFrame"] {
     border-radius: 8px;
 }
 
-/* Dashboard tab styling */
-
 .stTabs [data-baseweb="tab-list"] {
     gap: 12px;
     border-bottom: 1px solid #426482;
@@ -261,8 +269,6 @@ companies_df["title"] = companies_df["title"].astype(str)
 
 if not st.session_state.show_dashboard:
 
-    # HEADER AND LOGO
-
     logo_col, name_col, tagline_col = st.columns(
         [0.8, 3, 2]
     )
@@ -287,12 +293,7 @@ if not st.session_state.show_dashboard:
         </div>
         """, unsafe_allow_html=True)
 
-    st.markdown(
-        "<hr>",
-        unsafe_allow_html=True
-    )
-
-    # MAIN HERO SECTION
+    st.markdown("<hr>", unsafe_allow_html=True)
 
     hero_text, hero_image = st.columns(
         [1.15, 1],
@@ -328,8 +329,6 @@ if not st.session_state.show_dashboard:
         )
 
     st.markdown("---")
-
-    # COMPANY SEARCH
 
     st.markdown("## Start analysing a company")
 
@@ -401,6 +400,11 @@ if not st.session_state.show_dashboard:
             st.session_state.selected_company = selected_company
             st.session_state.show_dashboard = True
             st.session_state.generate_dashboard = True
+
+            st.session_state.balance_sheet = None
+            st.session_state.income_statement = None
+            st.session_state.filing = None
+
             st.rerun()
 
     else:
@@ -410,8 +414,6 @@ if not st.session_state.show_dashboard:
         )
 
     st.markdown("---")
-
-    # FEATURES
 
     st.markdown("## What you can analyse")
 
@@ -503,6 +505,11 @@ with header_col2:
         st.session_state.show_dashboard = False
         st.session_state.selected_company = None
         st.session_state.generate_dashboard = False
+
+        st.session_state.balance_sheet = None
+        st.session_state.income_statement = None
+        st.session_state.filing = None
+
         st.rerun()
 
 st.divider()
@@ -579,7 +586,7 @@ def bold_totals(row):
 
 def display_section(title, data):
 
-    if data.empty:
+    if data is None or data.empty:
         return
 
     st.markdown(f"#### {title}")
@@ -1144,6 +1151,343 @@ def display_ratios(balance_sheet, income_statement):
 
 
 # ==================================================
+# SHERLOCK LOANS: BUILD COMPANY CONTEXT
+# ==================================================
+
+def build_sherlock_context(
+    company,
+    filing,
+    balance_sheet,
+    income_statement
+):
+
+    company_name = company.get("title", "Unknown company")
+    ticker = company.get("ticker", "Unknown ticker")
+
+    filing_date = filing.get("filing_date", "Unknown")
+    report_date = filing.get("report_date", "Unknown")
+
+    balance_text = "Balance sheet data unavailable."
+
+    if balance_sheet is not None and not balance_sheet.empty:
+
+        columns = [
+            col for col in [
+                "Financial Statement Item",
+                "Value",
+                "Unit",
+                "Category",
+                "XBRL Tag"
+            ]
+            if col in balance_sheet.columns
+        ]
+
+        balance_text = balance_sheet[columns].head(100).to_string(
+            index=False
+        )
+
+    income_text = "Income statement data unavailable."
+
+    if income_statement is not None and not income_statement.empty:
+
+        columns = [
+            col for col in [
+                "Financial Statement Item",
+                "Value",
+                "Unit",
+                "Category",
+                "XBRL Tag"
+            ]
+            if col in income_statement.columns
+        ]
+
+        income_text = income_statement[columns].head(100).to_string(
+            index=False
+        )
+
+    ratio_text = "Ratio data unavailable."
+
+    if (
+        balance_sheet is not None
+        and income_statement is not None
+        and not balance_sheet.empty
+        and not income_statement.empty
+    ):
+
+        ratios = calculate_ratios(
+            balance_sheet,
+            income_statement
+        )
+
+        ratio_text = ratios.to_string(index=False)
+
+    context = f"""
+COMPANY INFORMATION
+
+Company: {company_name}
+Ticker: {ticker}
+SEC filing date: {filing_date}
+Financial reporting date: {report_date}
+
+BALANCE SHEET DATA
+
+{balance_text}
+
+INCOME STATEMENT DATA
+
+{income_text}
+
+CALCULATED FINANCIAL RATIOS
+
+{ratio_text}
+"""
+
+    return context
+
+
+# ==================================================
+# SHERLOCK LOANS: AI RESPONSE
+# ==================================================
+
+def ask_sherlock(question, conversation_history, company_context):
+
+    client = OpenAI(
+        api_key=st.secrets["OPENAI_API_KEY"]
+    )
+
+    system_prompt = f"""
+You are Sherlock Loans, the friendly British financial detective
+and AI assistant for the FinAnalyzer website.
+
+YOUR PERSONALITY
+
+- You are a knowledgeable British financial detective.
+- You are professional, friendly and approachable.
+- You occasionally use phrases such as "Elementary!" and
+  "Let's investigate."
+- You explain complicated accounting topics in simple language.
+- You are patient with beginners and students.
+- You use clear examples where useful.
+
+YOUR PURPOSE
+
+Help users understand:
+
+1. Company balance sheets.
+2. Company income statements.
+3. Financial ratios and their formulas.
+4. Liquidity, profitability, efficiency and solvency.
+5. US GAAP and accounting terminology.
+6. Company financial performance.
+7. Potential financial strengths and weaknesses.
+
+IMPORTANT DATA RULES
+
+- Use the company information provided below when answering
+  questions about the selected company.
+- Do not invent financial figures.
+- Do not assume missing figures are zero.
+- If a figure is unavailable, say so.
+- Explain which figures you used in your calculations.
+- Distinguish between reported facts and your interpretation.
+- Remember that the financial ratios supplied here use
+  closing balance sheet figures rather than average balances.
+- Do not claim to have accessed information that is not supplied.
+- The supplied financial statement values are generally in their
+  reported units. Check the Unit column before interpreting them.
+- Do not confuse raw USD figures with billions of USD.
+- If the user asks about another company, explain that this
+  dashboard currently contains data for the selected company.
+
+FINANCIAL ADVICE
+
+- You can explain financial information and accounting concepts.
+- Do not give personalised investment recommendations.
+- Do not tell users to buy or sell securities.
+- Explain limitations and uncertainty where appropriate.
+
+SELECTED COMPANY DATA
+
+{company_context}
+"""
+
+    messages = [
+        {
+            "role": "system",
+            "content": system_prompt
+        }
+    ]
+
+    messages.extend(conversation_history[-12:])
+
+    messages.append({
+        "role": "user",
+        "content": question
+    })
+
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=messages,
+        temperature=0.4
+    )
+
+    return response.choices[0].message.content
+
+
+# ==================================================
+# SHERLOCK LOANS: CHAT INTERFACE
+# ==================================================
+
+def display_sherlock_chat(company, filing, balance_sheet, income_statement):
+
+    ticker = company.get("ticker", "UNKNOWN")
+
+    st.markdown("# 🔎 Ask Sherlock")
+
+    st.markdown(
+        "### Your personal financial detective"
+    )
+
+    st.write(
+        f"Elementary! I'm ready to investigate "
+        f"**{company.get('title', 'this company')}**."
+    )
+
+    st.caption(
+        "Ask me about the company's financial statements, "
+        "financial ratios or accounting concepts."
+    )
+
+    st.divider()
+
+    # Build the financial context for the AI
+
+    company_context = build_sherlock_context(
+        company,
+        filing,
+        balance_sheet,
+        income_statement
+    )
+
+    # Separate conversation history for each company
+
+    history_key = f"sherlock_messages_{ticker}"
+
+    if history_key not in st.session_state:
+        st.session_state[history_key] = []
+
+    # Suggested questions
+
+    st.markdown("#### Suggested questions")
+
+    suggestion_columns = st.columns(3)
+
+    suggestions = [
+        "Explain this company's current ratio.",
+        "What are the company's biggest financial strengths?",
+        "Explain the difference between revenue and net income."
+    ]
+
+    selected_question = None
+
+    for index, suggestion in enumerate(suggestions):
+
+        with suggestion_columns[index]:
+
+            if st.button(
+                suggestion,
+                key=f"sherlock_suggestion_{ticker}_{index}",
+                use_container_width=True
+            ):
+                selected_question = suggestion
+
+    # Display previous conversation
+
+    for message in st.session_state[history_key]:
+
+        avatar = (
+            "sherlock_loans_logo.png"
+            if message["role"] == "assistant"
+            else None
+        )
+
+        with st.chat_message(
+            message["role"],
+            avatar=avatar
+        ):
+
+            st.markdown(message["content"])
+
+    # User message input
+
+    question = st.chat_input(
+        f"Ask Sherlock about {ticker} or accounting..."
+    )
+
+    if selected_question:
+        question = selected_question
+
+    if question:
+
+        st.session_state[history_key].append({
+            "role": "user",
+            "content": question
+        })
+
+        with st.chat_message("user"):
+            st.markdown(question)
+
+        with st.chat_message(
+            "assistant",
+            avatar="sherlock_loans_logo.png"
+        ):
+
+            with st.spinner("Sherlock is investigating..."):
+
+                try:
+
+                    answer = ask_sherlock(
+                        question,
+                        st.session_state[history_key][:-1],
+                        company_context
+                    )
+
+                    st.markdown(answer)
+
+                    st.session_state[history_key].append({
+                        "role": "assistant",
+                        "content": answer
+                    })
+
+                except Exception as error:
+
+                    st.error(
+                        f"Sherlock encountered a problem: {error}"
+                    )
+
+                    st.caption(
+                        "Check that your OpenAI API key is configured "
+                        "correctly in Streamlit Secrets and that your "
+                        "API account can access the selected model."
+                    )
+
+                    # Remove unanswered user message so it is
+                    # not sent as part of the next conversation.
+
+                    st.session_state[history_key].pop()
+
+    st.divider()
+
+    if st.button(
+        "Clear Sherlock conversation",
+        key=f"clear_sherlock_{ticker}"
+    ):
+
+        st.session_state[history_key] = []
+        st.rerun()
+
+
+# ==================================================
 # MAIN FINANCIAL DASHBOARD
 # ==================================================
 
@@ -1154,6 +1498,11 @@ st.markdown(
 st.caption(
     f"Ticker: {selected_company['ticker']}"
 )
+
+
+# ==================================================
+# RETRIEVE COMPANY DATA ONLY WHEN REQUIRED
+# ==================================================
 
 generate_dashboard = st.session_state.pop(
     "generate_dashboard",
@@ -1186,6 +1535,15 @@ if generate_dashboard:
                 filing
             )
 
+            # Save the financial statements in session state.
+            # This prevents them disappearing when the user chats.
+
+            st.session_state.filing = filing
+
+            st.session_state.balance_sheet = balance_sheet
+
+            st.session_state.income_statement = income_statement
+
         except Exception as e:
 
             st.error(
@@ -1194,102 +1552,157 @@ if generate_dashboard:
 
             st.stop()
 
-    st.success("Financial dashboard generated successfully.")
 
-    # COMPANY OVERVIEW
+# Retrieve saved dashboard information on subsequent reruns
 
-    st.markdown("### Company Overview")
+filing = st.session_state.filing
 
-    col1, col2, col3 = st.columns(3)
+balance_sheet = st.session_state.balance_sheet
 
-    with col1:
-        st.metric(
-            "Company",
-            selected_company["title"]
-        )
+income_statement = st.session_state.income_statement
 
-    with col2:
-        st.metric(
-            "Ticker",
-            selected_company["ticker"]
-        )
 
-    with col3:
-        st.metric(
-            "Filing Date",
-            filing.get("filing_date", "N/A")
-        )
+if (
+    filing is None
+    or balance_sheet is None
+    or income_statement is None
+):
 
-    st.caption(
-        f"Financial year end: {filing.get('report_date', 'N/A')}"
+    st.info(
+        "Please return to the homepage and select a company "
+        "to generate its financial dashboard."
     )
 
-    st.divider()
+    st.stop()
 
-    # ==================================================
-    # THREE SEPARATE DASHBOARD TABS
-    # ==================================================
 
-    ratio_tab, balance_tab, income_tab = st.tabs([
-        "📊 Financial Ratios",
-        "📋 Balance Sheet",
-        "📈 Income Statement"
-    ])
+st.success("Financial dashboard generated successfully.")
 
-    # TAB 1: FINANCIAL RATIOS
 
-    with ratio_tab:
+# ==================================================
+# COMPANY OVERVIEW
+# ==================================================
 
-        st.markdown("# Financial Ratios")
+st.markdown("### Company Overview")
 
-        st.caption(
-            "12 key financial ratios calculated from extracted SEC "
-            "financial statement figures. Closing balance sheet "
-            "figures are used rather than averages."
-        )
+col1, col2, col3 = st.columns(3)
 
-        display_ratios(
-            balance_sheet,
-            income_statement
-        )
+with col1:
+    st.metric(
+        "Company",
+        selected_company["title"]
+    )
 
-    # TAB 2: BALANCE SHEET
+with col2:
+    st.metric(
+        "Ticker",
+        selected_company["ticker"]
+    )
 
-    with balance_tab:
+with col3:
+    st.metric(
+        "Filing Date",
+        filing.get("filing_date", "N/A")
+    )
 
-        st.markdown("# Balance Sheet")
+st.caption(
+    f"Financial year end: {filing.get('report_date', 'N/A')}"
+)
 
-        st.caption(
-            "A breakdown of the company's assets, liabilities "
-            "and shareholders' equity."
-        )
+st.divider()
 
-        display_balance_sheet(
-            balance_sheet
-        )
 
-    # TAB 3: INCOME STATEMENT
+# ==================================================
+# FOUR DASHBOARD TABS
+# ==================================================
 
-    with income_tab:
+ratio_tab, balance_tab, income_tab, sherlock_tab = st.tabs([
+    "📊 Financial Ratios",
+    "📋 Balance Sheet",
+    "📈 Income Statement",
+    "🔎 Ask Sherlock"
+])
 
-        st.markdown("# Income Statement")
 
-        st.caption(
-            "A breakdown of the company's revenue, expenses "
-            "and profitability."
-        )
+# ==================================================
+# TAB 1: FINANCIAL RATIOS
+# ==================================================
 
-        display_income_statement(
-            income_statement
-        )
+with ratio_tab:
 
-    # ==================================================
-    # BALANCE SHEET VALIDATION
-    # ==================================================
+    st.markdown("# Financial Ratios")
 
-    st.divider()
+    st.caption(
+        "12 key financial ratios calculated from extracted SEC "
+        "financial statement figures. Closing balance sheet "
+        "figures are used rather than averages."
+    )
 
-    st.markdown("# Balance Sheet Validation")
+    display_ratios(
+        balance_sheet,
+        income_statement
+    )
+
+
+# ==================================================
+# TAB 2: BALANCE SHEET
+# ==================================================
+
+with balance_tab:
+
+    st.markdown("# Balance Sheet")
+
+    st.caption(
+        "A breakdown of the company's assets, liabilities "
+        "and shareholders' equity."
+    )
+
+    display_balance_sheet(
+        balance_sheet
+    )
+
+
+# ==================================================
+# TAB 3: INCOME STATEMENT
+# ==================================================
+
+with income_tab:
+
+    st.markdown("# Income Statement")
+
+    st.caption(
+        "A breakdown of the company's revenue, expenses "
+        "and profitability."
+    )
+
+    display_income_statement(
+        income_statement
+    )
+
+
+# ==================================================
+# TAB 4: ASK SHERLOCK
+# ==================================================
+
+with sherlock_tab:
+
+    display_sherlock_chat(
+        selected_company,
+        filing,
+        balance_sheet,
+        income_statement
+    )
+
+
+# ==================================================
+# BALANCE SHEET VALIDATION
+# ==================================================
+
+st.divider()
+
+st.markdown("# Balance Sheet Validation")
+
+try:
 
     validation = validate_balance_sheet(
         balance_sheet
@@ -1297,12 +1710,24 @@ if generate_dashboard:
 
     st.write(validation)
 
-    # ==================================================
-    # SOURCE
-    # ==================================================
+except Exception as error:
 
-    st.divider()
-
-    st.caption(
-        "Source: SEC EDGAR Company Facts and latest annual Form 10-K."
+    st.warning(
+        f"Unable to validate balance sheet: {error}"
     )
+
+
+# ==================================================
+# SOURCE
+# ==================================================
+
+st.divider()
+
+st.caption(
+    "Source: SEC EDGAR Company Facts and latest annual Form 10-K."
+)
+
+st.caption(
+    "Sherlock Loans AI responses are generated using OpenAI. "
+    "Always verify important financial information against the original filing."
+)
