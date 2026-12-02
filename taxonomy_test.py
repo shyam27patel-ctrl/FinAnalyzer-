@@ -30,7 +30,7 @@ st.subheader("Financial Statement Analyser")
 
 st.write(
     "Search for a US-listed company to retrieve its latest "
-    "annual financial statements and calculate financial ratios."
+    "annual financial statements."
 )
 
 
@@ -106,381 +106,246 @@ if company_search.strip():
 
 
 # ==================================================
-# FORMAT FINANCIAL STATEMENTS
+# FORMAT FINANCIAL VALUES
 # ==================================================
 
-def format_statement(data):
+def format_value(value, unit):
+
+    value = float(value)
+
+    if unit == "USD":
+        return f"${value / 1_000_000_000:,.3f}"
+
+    elif "shares" in unit.lower():
+        return f"{value:,.0f}"
+
+    elif unit.lower() in ["usd / shares", "usd/shares"]:
+        return f"${value:,.2f}"
+
+    else:
+        return f"{value:,.2f}"
+
+
+# ==================================================
+# DISPLAY FINANCIAL STATEMENT SECTION
+# ==================================================
+
+def display_section(title, data):
 
     if data.empty:
-        return data
+        return
+
+    st.markdown(f"### {title}")
 
     display = data.copy()
 
-    def format_value(row):
-
-        value = row["Value"]
-        unit = row["Unit"]
-
-        if unit == "USD":
-            return f"${value / 1_000_000_000:,.3f}bn"
-
-        elif "share" in unit.lower():
-
-            if "usd" in unit.lower():
-                return f"${value:,.2f}"
-
-            return f"{value:,.0f}"
-
-        else:
-            return f"{value:,.2f} {unit}"
-
-    display["Reported Value"] = display.apply(
-        format_value,
+    display["Amount (USD bn)"] = display.apply(
+        lambda row: format_value(
+            row["Value"],
+            row["Unit"]
+        ),
         axis=1
     )
 
-    return display[
+    display = display[
         [
             "Financial Statement Item",
-            "Reported Value",
-            "XBRL Tag"
+            "Amount (USD bn)"
         ]
     ]
 
-
-# ==================================================
-# FINANCIAL RATIO HELPERS
-# ==================================================
-
-def get_financial_value(data, possible_tags=None, possible_names=None):
-
-    if data.empty:
-        return None
-
-    possible_tags = possible_tags or []
-    possible_names = possible_names or []
-
-    # Search using XBRL tags first
-    if "XBRL Tag" in data.columns:
-
-        for tag in possible_tags:
-
-            matches = data[
-                data["XBRL Tag"].astype(str) == tag
-            ]
-
-            if not matches.empty:
-                return float(matches.iloc[0]["Value"])
-
-    # Search using financial statement item names
-    if "Financial Statement Item" in data.columns:
-
-        for name in possible_names:
-
-            matches = data[
-                data["Financial Statement Item"]
-                .astype(str)
-                .str.lower() == name.lower()
-            ]
-
-            if not matches.empty:
-                return float(matches.iloc[0]["Value"])
-
-    return None
-
-
-def calculate_ratio(numerator, denominator):
-
-    if numerator is None or denominator is None:
-        return None
-
-    if denominator == 0:
-        return None
-
-    return numerator / denominator
-
-
-def format_ratio(value, percentage=False):
-
-    if value is None:
-        return "Unavailable"
-
-    if percentage:
-        return f"{value * 100:.2f}%"
-
-    return f"{value:.2f}x"
+    st.dataframe(
+        display,
+        use_container_width=True,
+        hide_index=True
+    )
 
 
 # ==================================================
-# BUILD FINANCIAL RATIOS
+# BALANCE SHEET DISPLAY
 # ==================================================
 
-def build_financial_ratios(balance_sheet, income_statement):
+def display_balance_sheet(balance_sheet):
 
-    # Balance sheet figures
+    if balance_sheet.empty:
+        st.warning("No balance sheet figures were found.")
+        return
 
-    current_assets = get_financial_value(
-        balance_sheet,
-        ["AssetsCurrent"],
-        ["Current Assets"]
+    st.caption(
+        "Amounts in USD billions unless otherwise stated."
     )
 
-    current_liabilities = get_financial_value(
-        balance_sheet,
-        ["LiabilitiesCurrent"],
-        ["Current Liabilities"]
-    )
-
-    total_assets = get_financial_value(
-        balance_sheet,
-        ["Assets"],
-        ["Total Assets"]
-    )
-
-    total_liabilities = get_financial_value(
-        balance_sheet,
-        ["Liabilities"],
-        ["Total Liabilities"]
-    )
-
-    equity = get_financial_value(
-        balance_sheet,
-        ["StockholdersEquity"],
-        ["Stockholders' Equity", "Total Stockholders' Equity"]
-    )
-
-    cash = get_financial_value(
-        balance_sheet,
-        ["CashAndCashEquivalentsAtCarryingValue"],
-        ["Cash and Cash Equivalents"]
-    )
-
-    marketable_securities = get_financial_value(
-        balance_sheet,
-        [
-            "MarketableSecuritiesCurrent",
-            "ShortTermInvestments",
-            "CurrentMarketableSecurities"
-        ],
-        ["Current Marketable Securities", "Short-Term Investments"]
-    )
-
-    receivables = get_financial_value(
-        balance_sheet,
-        [
-            "AccountsReceivableNetCurrent",
-            "AccountsNotesAndLoansReceivableNetCurrent"
-        ],
-        ["Accounts Receivable", "Accounts Receivable, Net"]
-    )
-
-    inventory = get_financial_value(
-        balance_sheet,
-        ["InventoryNet"],
-        ["Inventory"]
-    )
-
-    # Income statement figures
-
-    revenue = get_financial_value(
-        income_statement,
-        ["RevenueFromContractWithCustomerExcludingAssessedTax"],
-        ["Revenue"]
-    )
-
-    cost_of_revenue = get_financial_value(
-        income_statement,
-        ["CostOfGoodsAndServicesSold"],
-        ["Cost of Revenue"]
-    )
-
-    gross_profit = get_financial_value(
-        income_statement,
-        ["GrossProfit"],
-        ["Gross Profit"]
-    )
-
-    operating_income = get_financial_value(
-        income_statement,
-        ["OperatingIncomeLoss"],
-        ["Operating Income"]
-    )
-
-    net_income = get_financial_value(
-        income_statement,
-        ["NetIncomeLoss"],
-        ["Net Income"]
-    )
-
-    # Calculate quick assets only when all three components are available
-
-    quick_assets = None
-
-    if (
-        cash is not None
-        and marketable_securities is not None
-        and receivables is not None
-    ):
-        quick_assets = (
-            cash
-            + marketable_securities
-            + receivables
-        )
-
-    # Calculate cash and short-term investment balance
-
-    cash_and_securities = None
-
-    if cash is not None and marketable_securities is not None:
-        cash_and_securities = cash + marketable_securities
-
-    # Calculate ratios
-
-    ratios = [
-
-        {
-            "Category": "Liquidity",
-            "Ratio": "Current Ratio",
-            "Value": calculate_ratio(
-                current_assets,
-                current_liabilities
-            ),
-            "Percentage": False,
-            "Formula": "Current Assets ÷ Current Liabilities"
-        },
-
-        {
-            "Category": "Liquidity",
-            "Ratio": "Quick Ratio",
-            "Value": calculate_ratio(
-                quick_assets,
-                current_liabilities
-            ),
-            "Percentage": False,
-            "Formula": "Cash + Marketable Securities + Receivables ÷ Current Liabilities"
-        },
-
-        {
-            "Category": "Liquidity",
-            "Ratio": "Cash Ratio",
-            "Value": calculate_ratio(
-                cash_and_securities,
-                current_liabilities
-            ),
-            "Percentage": False,
-            "Formula": "Cash + Current Marketable Securities ÷ Current Liabilities"
-        },
-
-        {
-            "Category": "Profitability",
-            "Ratio": "Gross Profit Margin",
-            "Value": calculate_ratio(
-                gross_profit,
-                revenue
-            ),
-            "Percentage": True,
-            "Formula": "Gross Profit ÷ Revenue"
-        },
-
-        {
-            "Category": "Profitability",
-            "Ratio": "Operating Profit Margin",
-            "Value": calculate_ratio(
-                operating_income,
-                revenue
-            ),
-            "Percentage": True,
-            "Formula": "Operating Income ÷ Revenue"
-        },
-
-        {
-            "Category": "Profitability",
-            "Ratio": "Net Profit Margin",
-            "Value": calculate_ratio(
-                net_income,
-                revenue
-            ),
-            "Percentage": True,
-            "Formula": "Net Income ÷ Revenue"
-        },
-
-        {
-            "Category": "Profitability",
-            "Ratio": "Return on Assets (ROA)",
-            "Value": calculate_ratio(
-                net_income,
-                total_assets
-            ),
-            "Percentage": True,
-            "Formula": "Net Income ÷ Total Assets"
-        },
-
-        {
-            "Category": "Profitability",
-            "Ratio": "Return on Equity (ROE)",
-            "Value": calculate_ratio(
-                net_income,
-                equity
-            ),
-            "Percentage": True,
-            "Formula": "Net Income ÷ Shareholders' Equity"
-        },
-
-        {
-            "Category": "Efficiency",
-            "Ratio": "Total Asset Turnover",
-            "Value": calculate_ratio(
-                revenue,
-                total_assets
-            ),
-            "Percentage": False,
-            "Formula": "Revenue ÷ Total Assets"
-        },
-
-        {
-            "Category": "Efficiency",
-            "Ratio": "Inventory Turnover",
-            "Value": calculate_ratio(
-                cost_of_revenue,
-                inventory
-            ),
-            "Percentage": False,
-            "Formula": "Cost of Revenue ÷ Inventory"
-        },
-
-        {
-            "Category": "Solvency",
-            "Ratio": "Liabilities-to-Equity",
-            "Value": calculate_ratio(
-                total_liabilities,
-                equity
-            ),
-            "Percentage": False,
-            "Formula": "Total Liabilities ÷ Shareholders' Equity"
-        },
-
-        {
-            "Category": "Solvency",
-            "Ratio": "Liabilities-to-Assets",
-            "Value": calculate_ratio(
-                total_liabilities,
-                total_assets
-            ),
-            "Percentage": True,
-            "Formula": "Total Liabilities ÷ Total Assets"
-        }
+    category_groups = [
+        ("Current Assets", ["Current Assets"]),
+        ("Non-Current Assets", ["Noncurrent Assets", "Non-Current Assets"]),
+        ("Current Liabilities", ["Current Liabilities"]),
+        ("Non-Current Liabilities", ["Noncurrent Liabilities", "Non-Current Liabilities"]),
+        ("Shareholders' Equity", ["Equity", "Stockholders' Equity"])
     ]
 
-    # Format results for the website
+    displayed_tags = set()
 
-    for ratio in ratios:
+    # Display the main accounting sections
+    for section_title, categories in category_groups:
 
-        ratio["Result"] = format_ratio(
-            ratio["Value"],
-            ratio["Percentage"]
+        section_data = balance_sheet[
+            balance_sheet["Category"].isin(categories)
+        ].copy()
+
+        if section_data.empty:
+            continue
+
+        # Put total lines at the bottom of each section
+        section_data["_total"] = (
+            section_data["Financial Statement Item"]
+            .str.contains("total", case=False, na=False)
         )
 
-    return pd.DataFrame(ratios)
+        section_data = section_data.sort_values(
+            "_total",
+            ascending=True
+        ).drop(columns="_total")
+
+        display_section(section_title, section_data)
+
+        displayed_tags.update(section_data["XBRL Tag"])
+
+    # Display any remaining taxonomy categories
+    remaining = balance_sheet[
+        ~balance_sheet["XBRL Tag"].isin(displayed_tags)
+    ].copy()
+
+    if not remaining.empty:
+
+        for category in remaining["Category"].dropna().unique():
+
+            section_data = remaining[
+                remaining["Category"] == category
+            ]
+
+            display_section(
+                str(category),
+                section_data
+            )
+
+    # Accounting totals
+    st.divider()
+
+    st.markdown("### Balance Sheet Totals")
+
+    important_tags = {
+        "Assets": "Total Assets",
+        "Liabilities": "Total Liabilities",
+        "StockholdersEquity": "Total Shareholders' Equity",
+        "LiabilitiesAndStockholdersEquity": (
+            "Total Liabilities and Equity"
+        )
+    }
+
+    for tag, label in important_tags.items():
+
+        matching = balance_sheet[
+            balance_sheet["XBRL Tag"] == tag
+        ]
+
+        if not matching.empty:
+
+            value = float(matching.iloc[0]["Value"])
+
+            st.metric(
+                label,
+                f"${value / 1_000_000_000:,.3f}bn"
+            )
+
+
+# ==================================================
+# INCOME STATEMENT DISPLAY
+# ==================================================
+
+def display_income_statement(income_statement):
+
+    if income_statement.empty:
+        st.warning("No income statement figures were found.")
+        return
+
+    st.caption(
+        "Amounts in USD billions unless otherwise stated."
+    )
+
+    sections = {
+        "Revenue": [
+            "Revenue"
+        ],
+
+        "Cost of Sales": [
+            "Cost of Revenue",
+            "Gross Profit"
+        ],
+
+        "Operating Expenses": [
+            "Research and Development",
+            "Selling, General and Administrative",
+            "Total Operating Expenses",
+            "Operating Income"
+        ],
+
+        "Non-Operating Items": [
+            "Other Income/(Expense), Net",
+            "Income Before Tax"
+        ],
+
+        "Income Tax and Net Income": [
+            "Income Tax Expense",
+            "Net Income"
+        ],
+
+        "Earnings Per Share": [
+            "Earnings Per Share - Basic",
+            "Earnings Per Share - Diluted"
+        ]
+    }
+
+    for section_title, items in sections.items():
+
+        section_data = income_statement[
+            income_statement["Financial Statement Item"].isin(items)
+        ].copy()
+
+        if section_data.empty:
+            continue
+
+        section_data["Sort Order"] = section_data[
+            "Financial Statement Item"
+        ].apply(lambda x: items.index(x))
+
+        section_data = section_data.sort_values(
+            "Sort Order"
+        ).drop(columns="Sort Order")
+
+        st.markdown(f"### {section_title}")
+
+        display = section_data.copy()
+
+        display["Reported Amount"] = display.apply(
+            lambda row: format_value(
+                row["Value"],
+                row["Unit"]
+            ),
+            axis=1
+        )
+
+        display = display[
+            [
+                "Financial Statement Item",
+                "Reported Amount"
+            ]
+        ]
+
+        st.dataframe(
+            display,
+            use_container_width=True,
+            hide_index=True
+        )
 
 
 # ==================================================
@@ -506,7 +371,6 @@ if st.button(
             filing = get_latest_10k(cik)
 
             if filing is None:
-
                 st.error("No recent 10-K filing was found.")
                 st.stop()
 
@@ -555,15 +419,11 @@ if st.button(
         st.divider()
 
         # ------------------------------------------
-        # FINANCIAL STATEMENTS AND RATIOS
+        # FINANCIAL STATEMENTS
         # ------------------------------------------
 
-        balance_tab, income_tab, ratios_tab = st.tabs(
-            [
-                "Balance Sheet",
-                "Income Statement",
-                "Financial Ratios"
-            ]
+        balance_tab, income_tab = st.tabs(
+            ["Balance Sheet", "Income Statement"]
         )
 
         with balance_tab:
@@ -571,26 +431,10 @@ if st.button(
             st.subheader("Balance Sheet")
 
             st.caption(
-                f"As at {filing['report_date']} | Latest 10-K"
+                f"As at {filing['report_date']}"
             )
 
-            if balance_sheet.empty:
-
-                st.warning(
-                    "No balance sheet figures were found."
-                )
-
-            else:
-
-                st.dataframe(
-                    format_statement(balance_sheet),
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-                st.caption(
-                    f"{len(balance_sheet)} financial statement items found."
-                )
+            display_balance_sheet(balance_sheet)
 
         with income_tab:
 
@@ -600,108 +444,7 @@ if st.button(
                 f"Financial year ended {filing['report_date']}"
             )
 
-            if income_statement.empty:
-
-                st.warning(
-                    "No income statement figures were found."
-                )
-
-            else:
-
-                st.dataframe(
-                    format_statement(income_statement),
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-                st.caption(
-                    f"{len(income_statement)} financial statement items found."
-                )
-
-        with ratios_tab:
-
-            st.subheader("Financial Ratio Analysis")
-
-            st.write(
-                "FinAnalyzer calculates key financial ratios using "
-                "the figures extracted from the company's annual filing."
-            )
-
-            if balance_sheet.empty or income_statement.empty:
-
-                st.warning(
-                    "Both financial statements are required to calculate ratios."
-                )
-
-            else:
-
-                ratios = build_financial_ratios(
-                    balance_sheet,
-                    income_statement
-                )
-
-                # Key ratio metrics
-
-                key_ratios = [
-                    "Current Ratio",
-                    "Net Profit Margin",
-                    "Return on Equity (ROE)"
-                ]
-
-                metric_columns = st.columns(3)
-
-                for column, ratio_name in zip(
-                    metric_columns,
-                    key_ratios
-                ):
-
-                    result = ratios.loc[
-                        ratios["Ratio"] == ratio_name,
-                        "Result"
-                    ].iloc[0]
-
-                    column.metric(
-                        ratio_name,
-                        result
-                    )
-
-                st.divider()
-
-                # Display ratios by category
-
-                categories = [
-                    "Liquidity",
-                    "Profitability",
-                    "Efficiency",
-                    "Solvency"
-                ]
-
-                for category in categories:
-
-                    st.markdown(f"### {category}")
-
-                    category_ratios = ratios[
-                        ratios["Category"] == category
-                    ]
-
-                    st.dataframe(
-                        category_ratios[
-                            [
-                                "Ratio",
-                                "Result",
-                                "Formula"
-                            ]
-                        ],
-                        use_container_width=True,
-                        hide_index=True
-                    )
-
-                st.caption(
-                    "ROA, ROE, total asset turnover and inventory turnover "
-                    "currently use year-end balance sheet figures rather "
-                    "than average balances. Comparative-year averages can "
-                    "be added in a later improvement."
-                )
+            display_income_statement(income_statement)
 
         # ------------------------------------------
         # BALANCE SHEET VALIDATION
@@ -742,7 +485,7 @@ if st.button(
 
                     st.info(
                         f"ℹ️ {check_name}: {calculation} "
-                        "(Noncurrent figure inferred, not separately reported.)"
+                        "(Figure inferred, not separately reported.)"
                     )
 
                 elif status == "CHECK":
