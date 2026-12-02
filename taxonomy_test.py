@@ -1330,6 +1330,56 @@ RESPONSE FORMATTING
 - Show calculations clearly.
 - Keep answers readable and educational.
 
+MATHEMATICAL FORMATTING - IMPORTANT
+
+- Always format standalone mathematical equations using
+  LaTeX display math with $$ at the beginning and end.
+- For example:
+
+  $$\\text{{Liabilities-to-Assets Ratio}} =
+  \\frac{{\\text{{Total Liabilities}}}}{{\\text{{Total Assets}}}}
+  \\times 100$$
+
+- Use single dollar signs for short inline mathematical
+  expressions, for example $200 / 400 = 0.5$.
+- NEVER wrap a mathematical equation in ordinary square brackets.
+- NEVER output raw LaTeX commands such as \\frac or \\text
+  without mathematical delimiters.
+- Do not put mathematical equations inside code blocks.
+- Make sure every opening mathematical delimiter has a
+  corresponding closing delimiter.
+- For percentage ratios, explain the result as a percentage.
+- For ratios expressed in times, use the x suffix.
+- Keep the explanatory text outside the equation delimiters.
+- If showing a calculation, display the formula first and
+  then the calculation using the same mathematical formatting.
+
+EXAMPLE OF CORRECT FORMATTING
+
+The Liabilities-to-Assets Ratio measures the proportion of
+a company's assets financed by liabilities.
+
+$$
+\\text{{Liabilities-to-Assets Ratio}} =
+\\frac{{\\text{{Total Liabilities}}}}{{\\text{{Total Assets}}}}
+\\times 100
+$$
+
+If liabilities are $200 billion and assets are $400 billion:
+
+$$
+\\frac{{200}}{{400}} \\times 100 = 50\\%
+$$
+
+This means 50% of the company's assets are financed by liabilities.
+
+EXAMPLE OF INCORRECT FORMATTING
+
+[ \\text{{Liabilities-to-Assets Ratio}} =
+\\frac{{\\text{{Total Liabilities}}}}{{\\text{{Total Assets}}}} ]
+
+Do not use this square-bracket format.
+
 SELECTED COMPANY DATA
 
 {company_context}
