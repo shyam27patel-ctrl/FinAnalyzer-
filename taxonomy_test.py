@@ -178,17 +178,13 @@ div[data-testid="stTextInput"] input {
 }
 
 
-/* ==================================================
-   COMPANY DROPDOWN - DARK TEXT
-   ================================================== */
+/* COMPANY DROPDOWN */
 
-/* Dropdown background */
 div[data-testid="stSelectbox"] [data-baseweb="select"],
 div[data-testid="stSelectbox"] [data-baseweb="select"] > div {
     background-color: #dceaf5 !important;
 }
 
-/* Selected company text */
 div[data-testid="stSelectbox"] [data-baseweb="select"] *,
 div[data-testid="stSelectbox"] [role="combobox"],
 div[data-testid="stSelectbox"] input {
@@ -196,13 +192,11 @@ div[data-testid="stSelectbox"] input {
     -webkit-text-fill-color: #071d30 !important;
 }
 
-/* Dropdown arrow */
 div[data-testid="stSelectbox"] svg {
     fill: #071d30 !important;
     color: #071d30 !important;
 }
 
-/* Open dropdown menu */
 div[data-baseweb="popover"],
 div[data-baseweb="popover"] > div,
 div[data-baseweb="popover"] ul,
@@ -210,7 +204,6 @@ div[data-baseweb="menu"] {
     background-color: #dceaf5 !important;
 }
 
-/* Individual dropdown options */
 div[data-baseweb="popover"] [role="option"],
 div[data-baseweb="popover"] [role="option"] *,
 div[data-baseweb="popover"] li {
@@ -219,22 +212,18 @@ div[data-baseweb="popover"] li {
     background-color: #dceaf5 !important;
 }
 
-/* Dropdown option hover */
 div[data-baseweb="popover"] [role="option"]:hover,
 div[data-baseweb="popover"] li:hover {
     background-color: #b9d5e9 !important;
 }
 
-/* Dropdown search/input text */
 div[data-baseweb="popover"] input {
     color: #071d30 !important;
     -webkit-text-fill-color: #071d30 !important;
 }
 
 
-/* ==================================================
-   CUSTOM SUCCESS MESSAGES
-   ================================================== */
+/* SUCCESS MESSAGES */
 
 .custom-success-message {
     background-color: #dceaf5 !important;
@@ -330,7 +319,7 @@ div[data-testid="stDataFrame"] {
 }
 
 
-/* SHERLOCK CHAT RESPONSES */
+/* SHERLOCK CHAT */
 
 div[data-testid="stChatMessage"] * {
     color: #ffffff !important;
@@ -1786,6 +1775,16 @@ def format_overview_amount(value):
     return f"${value / 1_000_000_000:,.2f}bn"
 
 
+def display_breakdown_metric(label, value, source):
+
+    st.metric(
+        label=label,
+        value=format_overview_amount(value)
+    )
+
+    st.caption(source or "Unavailable")
+
+
 def display_headline_metrics(metrics):
 
     st.markdown("### Key Financial Position")
@@ -1836,6 +1835,118 @@ def display_headline_metrics(metrics):
         st.caption(
             metrics.get("equity_source", "Unavailable")
         )
+
+    # --------------------------------------------------
+    # STANDARDISED ASSETS BREAKDOWN
+    # --------------------------------------------------
+
+    st.divider()
+
+    st.markdown("### Standardised Balance Sheet Breakdown")
+
+    st.caption(
+        "The following sections separate the company's financial "
+        "position into standard balance sheet categories."
+    )
+
+    st.markdown("#### Assets")
+
+    asset_col1, asset_col2 = st.columns(2)
+
+    with asset_col1:
+
+        display_breakdown_metric(
+            "Current Assets",
+            metrics.get("current_assets"),
+            metrics.get("current_assets_source", "Unavailable")
+        )
+
+    with asset_col2:
+
+        display_breakdown_metric(
+            "Non-Current Assets",
+            metrics.get("noncurrent_assets"),
+            metrics.get("noncurrent_assets_source", "Unavailable")
+        )
+
+    st.markdown("#### Liabilities")
+
+    liability_col1, liability_col2 = st.columns(2)
+
+    with liability_col1:
+
+        display_breakdown_metric(
+            "Current Liabilities",
+            metrics.get("current_liabilities"),
+            metrics.get("current_liabilities_source", "Unavailable")
+        )
+
+    with liability_col2:
+
+        display_breakdown_metric(
+            "Non-Current Liabilities",
+            metrics.get("noncurrent_liabilities"),
+            metrics.get("noncurrent_liabilities_source", "Unavailable")
+        )
+
+    # --------------------------------------------------
+    # EQUITY BREAKDOWN
+    # --------------------------------------------------
+
+    st.markdown("#### Equity Breakdown")
+
+    equity_components = metrics.get(
+        "equity_components",
+        []
+    )
+
+    if equity_components:
+
+        equity_display = pd.DataFrame(equity_components)
+
+        equity_display["Value"] = equity_display["value"].apply(
+            format_overview_amount
+        )
+
+        equity_display = equity_display.rename(
+            columns={
+                "label": "Equity Component",
+                "Value": "Reported Value",
+                "source": "Source"
+            }
+        )
+
+        equity_display = equity_display[
+            [
+                "Equity Component",
+                "Reported Value",
+                "Source"
+            ]
+        ]
+
+        st.dataframe(
+            equity_display,
+            use_container_width=True,
+            hide_index=True
+        )
+
+    else:
+
+        st.info(
+            "No separate equity components were identified "
+            "in the selected filing."
+        )
+
+    st.caption(
+        "Only equity components reported separately by the company "
+        "are shown. Components may not add up to total equity because "
+        "some categories can overlap or other components may not "
+        "be separately reported."
+    )
+
+    # --------------------------------------------------
+    # ACCOUNTING EQUATION CHECK
+    # --------------------------------------------------
 
     st.markdown("#### Accounting equation check")
 
@@ -2008,7 +2119,7 @@ st.markdown(
 
 
 # ==================================================
-# THREE MAIN FINANCIAL FIGURES
+# THREE MAIN FINANCIAL FIGURES AND BREAKDOWN
 # ==================================================
 
 display_headline_metrics(headline_metrics)
