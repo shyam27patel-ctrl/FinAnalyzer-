@@ -2,23 +2,130 @@
 import pandas as pd
 
 
-def get_annual_history(
-    company_facts,
-    concept,
-    years=5,
-    unit=None,
-    fact_type="duration"
-):
-    """Extract annual financial figures from SEC Company Facts."""
+# ============================================================
+# FINANCIAL STATEMENT CONCEPTS
+# ============================================================
+
+BALANCE_SHEET_CONCEPTS = {
+    "Total Assets": [
+        "Assets"
+    ],
+    "Current Assets": [
+        "AssetsCurrent"
+    ],
+    "Cash and Cash Equivalents": [
+        "CashAndCashEquivalentsAtCarryingValue",
+        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+    ],
+    "Accounts Receivable": [
+        "AccountsReceivableNetCurrent",
+        "AccountsReceivableNet"
+    ],
+    "Inventory": [
+        "InventoryNet"
+    ],
+    "Current Liabilities": [
+        "LiabilitiesCurrent"
+    ],
+    "Total Liabilities": [
+        "Liabilities"
+    ],
+    "Stockholders' Equity": [
+        "StockholdersEquity",
+        "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+    ],
+    "Accounts Payable": [
+        "AccountsPayableCurrent"
+    ],
+    "Long-Term Debt": [
+        "LongTermDebt",
+        "LongTermDebtCurrentAndNoncurrent"
+    ]
+}
+
+
+INCOME_STATEMENT_CONCEPTS = {
+    "Revenue": [
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "Revenues",
+        "SalesRevenueNet",
+        "SalesRevenueGoodsNet",
+        "SalesRevenueServicesNet"
+    ],
+    "Cost of Revenue": [
+        "CostOfRevenue",
+        "CostOfGoodsAndServicesSold"
+    ],
+    "Gross Profit": [
+        "GrossProfit"
+    ],
+    "Operating Income": [
+        "OperatingIncomeLoss"
+    ],
+    "Net Income": [
+        "NetIncomeLoss",
+        "ProfitLoss"
+    ],
+    "Research and Development": [
+        "ResearchAndDevelopmentExpense"
+    ],
+    "Selling, General and Administrative": [
+        "SellingGeneralAndAdministrativeExpense"
+    ],
+    "Income Tax Expense": [
+        "IncomeTaxExpenseBenefit"
+    ],
+    "Interest Expense": [
+        "InterestExpenseNonOperating",
+        "InterestAndDebtExpense"
+    ]
+}
+
+
+# ============================================================
+# FIND CONCEPT IN SEC COMPANY FACTS
+# ============================================================
+
+def find_concept(company_facts, possible_concepts):
 
     facts = company_facts.get("facts", {})
 
-    concept_data = None
+    for taxonomy in ["us-gaap", "ifrs-full"]:
 
-    for taxonomy in facts.values():
-        if concept in taxonomy:
-            concept_data = taxonomy[concept]
-            break
+        taxonomy_facts = facts.get(taxonomy, {})
+
+        for concept in possible_concepts:
+
+            if concept in taxonomy_facts:
+                return taxonomy_facts[concept], concept
+
+    # Search other taxonomies if necessary
+    for taxonomy, taxonomy_facts in facts.items():
+
+        for concept in possible_concepts:
+
+            if concept in taxonomy_facts:
+                return taxonomy_facts[concept], concept
+
+    return None, None
+
+
+# ============================================================
+# EXTRACT ANNUAL FINANCIAL HISTORY
+# ============================================================
+
+def get_annual_history(
+    company_facts,
+    concept,
+    years=3,
+    unit=None,
+    fact_type="duration"
+):
+
+    concept_data, selected_concept = find_concept(
+        company_facts,
+        [concept]
+    )
 
     if concept_data is None:
         return pd.DataFrame()
@@ -29,7 +136,11 @@ def get_annual_history(
         return pd.DataFrame()
 
     if unit is None:
-        unit = next(iter(units))
+
+        if "USD" in units:
+            unit = "USD"
+        else:
+            unit = next(iter(units))
 
     if unit not in units:
         return pd.DataFrame()
@@ -41,9 +152,6 @@ def get_annual_history(
         if record.get("form") != "10-K":
             continue
 
-        if record.get("fp") != "FY":
-            continue
-
         has_start = "start" in record
 
         if fact_type == "duration" and not has_start:
@@ -52,22 +160,20 @@ def get_annual_history(
         if fact_type == "instant" and has_start:
             continue
 
-        if fact_type not in ["duration", "instant"]:
-            raise ValueError("Invalid fact_type")
-
         if fact_type == "duration":
 
             start = pd.to_datetime(record["start"])
             end = pd.to_datetime(record["end"])
 
-            duration = (end - start).days
+            duration_days = (end - start).days
 
-            if not 300 <= duration <= 400:
+            if not 300 <= duration_days <= 400:
                 continue
 
         annual_records.append({
             "Fiscal Year": record.get("fy"),
             "Period End": record.get("end"),
+            "Start": record.get("start"),
             "Value": record.get("val"),
             "Filed": record.get("filed"),
             "Unit": unit
@@ -82,16 +188,42 @@ def get_annual_history(
     df["Filed"] = pd.to_datetime(df["Filed"])
     df["Value"] = pd.to_numeric(df["Value"])
 
-    # Keep the latest filed version of each period end
+    if fact_type == "duration":
+        df["Start"] = pd.to_datetime(df["Start"])
+
+    # Prefer the most recent filing for each annual period.
+    # Require a full financial year for duration facts.
     df = df.sort_values("Filed")
 
-    df = df.drop_duplicates(
-        subset=["Period End"],
-        keep="last"
-    )
+    if fact_type == "duration":
+        df = df.sort_values(
+            ["Period End", "Start", "Filed"]
+        )
+
+        df = df.drop_duplicates(
+            subset=["Period End", "Start"],
+            keep="last"
+        )
+
+        # Keep full-year records only
+        df = df[
+            df.apply(
+                lambda row: 300 <= (
+                    row["Period End"] - row["Start"]
+                ).days <= 400,
+                axis=1
+            )
+        ]
+
+    else:
+        df = df.drop_duplicates(
+            subset=["Period End"],
+            keep="last"
+        )
 
     df = df.sort_values("Period End")
 
+    # Return latest three reporting periods
     df = df.tail(years).reset_index(drop=True)
 
     df["Fiscal Year"] = df["Period End"].dt.year
@@ -101,79 +233,82 @@ def get_annual_history(
     ]
 
 
-def format_historical_values(df):
+# ============================================================
+# GET HISTORY USING ALTERNATIVE XBRL CONCEPTS
+# ============================================================
 
-    if df.empty:
-        return df
+def get_metric_history(
+    company_facts,
+    possible_concepts,
+    years=3,
+    fact_type="duration"
+):
 
-    result = df.copy()
+    for concept in possible_concepts:
 
-    if result["Unit"].iloc[0] == "USD":
-        result["Value"] = result["Value"] / 1_000_000_000
+        df = get_annual_history(
+            company_facts=company_facts,
+            concept=concept,
+            years=years,
+            fact_type=fact_type
+        )
 
-    return result
+        if not df.empty:
+            df = df.copy()
+            df["Value"] = df["Value"] / (
+                1_000_000_000
+                if df["Unit"].iloc[0] == "USD"
+                else 1
+            )
 
+            df.attrs["concept"] = concept
 
-BALANCE_SHEET_CONCEPTS = {
-    "Total Assets": "Assets",
-    "Current Assets": "AssetsCurrent",
-    "Cash and Cash Equivalents": "CashAndCashEquivalentsAtCarryingValue",
-    "Accounts Receivable": "AccountsReceivableNetCurrent",
-    "Inventory": "InventoryNet",
-    "Current Liabilities": "LiabilitiesCurrent",
-    "Total Liabilities": "Liabilities",
-    "Stockholders' Equity": "StockholdersEquity",
-    "Accounts Payable": "AccountsPayableCurrent",
-    "Long-Term Debt": "LongTermDebt"
-}
+            return df
 
-
-INCOME_STATEMENT_CONCEPTS = {
-    "Revenue": "Revenues",
-    "Cost of Revenue": "CostOfRevenue",
-    "Gross Profit": "GrossProfit",
-    "Operating Income": "OperatingIncomeLoss",
-    "Net Income": "NetIncomeLoss",
-    "Research and Development": "ResearchAndDevelopmentExpense",
-    "Selling, General and Administrative": "SellingGeneralAndAdministrativeExpense",
-    "Income Tax Expense": "IncomeTaxExpenseBenefit",
-    "Interest Expense": "InterestExpenseNonOperating"
-}
+    return pd.DataFrame()
 
 
-def get_historical_balance_sheet(company_facts, years=5):
+# ============================================================
+# HISTORICAL BALANCE SHEET
+# ============================================================
+
+def get_historical_balance_sheet(company_facts, years=3):
 
     results = {}
 
-    for name, concept in BALANCE_SHEET_CONCEPTS.items():
+    for name, concepts in BALANCE_SHEET_CONCEPTS.items():
 
-        df = get_annual_history(
+        df = get_metric_history(
             company_facts,
-            concept,
+            concepts,
             years=years,
             fact_type="instant"
         )
 
         if not df.empty:
-            results[name] = format_historical_values(df)
+            results[name] = df
 
     return results
 
 
-def get_historical_income_statement(company_facts, years=5):
+# ============================================================
+# HISTORICAL INCOME STATEMENT
+# ============================================================
+
+def get_historical_income_statement(company_facts, years=3):
 
     results = {}
 
-    for name, concept in INCOME_STATEMENT_CONCEPTS.items():
+    for name, concepts in INCOME_STATEMENT_CONCEPTS.items():
 
-        df = get_annual_history(
+        df = get_metric_history(
             company_facts,
-            concept,
+            concepts,
             years=years,
             fact_type="duration"
         )
 
         if not df.empty:
-            results[name] = format_historical_values(df)
+            results[name] = df
 
     return results
