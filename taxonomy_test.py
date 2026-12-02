@@ -34,6 +34,9 @@ st.set_page_config(
     layout="wide"
 )
 
+# Consistent logo size throughout the website
+LOGO_WIDTH = 120
+
 for key, default in {
     "show_dashboard": False,
     "selected_company": None,
@@ -101,8 +104,19 @@ hr {
 
 .hero-description {
     color: #e4edf5;
-    font-size: 19px;
-    line-height: 1.5;
+    font-size: 18px;
+    line-height: 1.6;
+}
+
+.hero-description ul {
+    padding-left: 24px;
+    margin-top: 12px;
+    margin-bottom: 0;
+}
+
+.hero-description li {
+    margin-bottom: 9px;
+    color: #e4edf5;
 }
 
 .feature-card {
@@ -494,7 +508,10 @@ if not st.session_state.show_dashboard:
     )
 
     with logo_col:
-        st.image("sherlock_loans_logo.png", width=95)
+        st.image(
+            "sherlock_loans_logo.png",
+            width=LOGO_WIDTH
+        )
 
     with name_col:
         st.markdown("""
@@ -531,9 +548,21 @@ if not st.session_state.show_dashboard:
         </div>
 
         <div class="hero-description">
-            Explore company financial statements and calculate
-            key financial ratios using information from official
-            SEC filings.
+            FinAnalyzer is a web dashboard (built with Streamlit)
+            that turns a public company's SEC filings into an
+            easy-to-read financial analysis.
+
+            <br><br>
+
+            These are the following features:
+
+            <ul>
+                <li>📊 Financial Ratios</li>
+                <li>📈 Income Statement</li>
+                <li>📉 Historical Performance</li>
+                <li>⚖️ Company Comparison, for comparing companies side by side</li>
+                <li>🔎 Ask Sherlock, an AI assistant for questions about the financials.</li>
+            </ul>
         </div>
         """, unsafe_allow_html=True)
 
@@ -674,7 +703,10 @@ if not st.session_state.show_dashboard:
     footer_col1, footer_col2 = st.columns([1, 3])
 
     with footer_col1:
-        st.image("sherlock_loans_logo.png", width=65)
+        st.image(
+            "sherlock_loans_logo.png",
+            width=LOGO_WIDTH
+        )
 
     with footer_col2:
         st.caption(
@@ -701,7 +733,10 @@ with header_col1:
     logo_col, title_col = st.columns([0.7, 5])
 
     with logo_col:
-        st.image("sherlock_loans_logo.png", width=65)
+        st.image(
+            "sherlock_loans_logo.png",
+            width=LOGO_WIDTH
+        )
 
     with title_col:
         st.title("FinAnalyzer")
