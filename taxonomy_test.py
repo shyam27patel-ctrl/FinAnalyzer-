@@ -26,7 +26,6 @@ st.set_page_config(
 )
 
 st.title("📊 FinAnalyzer")
-
 st.subheader("Financial Statement Analysis")
 
 st.write(
@@ -44,30 +43,24 @@ def load_companies():
 
     raw_companies = get_company_tickers()
 
-    # SEC returns a dictionary of company records
     if isinstance(raw_companies, dict):
-
         companies_df = pd.DataFrame(
             list(raw_companies.values())
         )
 
     elif isinstance(raw_companies, pd.DataFrame):
-
         companies_df = raw_companies.copy()
 
     else:
-
         companies_df = pd.DataFrame(raw_companies)
 
     return companies_df
 
 
 try:
-
     companies_df = load_companies()
 
 except Exception as e:
-
     st.error(f"Unable to load company data: {e}")
     st.stop()
 
@@ -89,7 +82,21 @@ if search_term:
 
     search_upper = search_term.upper().strip()
 
-    # Check required columns
+    # Support alternative column names
+    column_mapping = {
+        "symbol": "ticker",
+        "name": "title",
+        "cik": "cik_str"
+    }
+
+    for old_name, new_name in column_mapping.items():
+
+        if new_name not in companies_df.columns and old_name in companies_df.columns:
+
+            companies_df = companies_df.rename(
+                columns={old_name: new_name}
+            )
+
     required_columns = [
         "ticker",
         "title",
@@ -97,8 +104,7 @@ if search_term:
     ]
 
     missing_columns = [
-        column
-        for column in required_columns
+        column for column in required_columns
         if column not in companies_df.columns
     ]
 
@@ -107,10 +113,8 @@ if search_term:
         st.error(
             f"Company data is missing columns: {missing_columns}"
         )
-
         st.stop()
 
-    # Convert search columns to text
     companies_df["ticker"] = (
         companies_df["ticker"].astype(str)
     )
@@ -119,7 +123,7 @@ if search_term:
         companies_df["title"].astype(str)
     )
 
-    # Exact ticker search first
+    # Exact ticker search
     exact_match = companies_df[
         companies_df["ticker"].str.upper() == search_upper
     ]
@@ -130,7 +134,6 @@ if search_term:
 
     else:
 
-        # Search company names
         matching_companies = companies_df[
             companies_df["title"].str.contains(
                 search_term,
@@ -160,7 +163,7 @@ if search_term:
 
 
 # ==================================================
-# FORMATTING FUNCTIONS
+# VALUE FORMATTING
 # ==================================================
 
 def format_value(value, unit):
@@ -175,21 +178,65 @@ def format_value(value, unit):
         return str(value)
 
     if unit == "USD":
-
         return f"${value / 1_000_000_000:,.3f} bn"
 
     elif unit == "shares":
-
         return f"{value:,.0f}"
 
     elif unit in ["USD/shares", "USD per share"]:
-
         return f"${value:,.2f}"
 
     else:
-
         return f"{value:,.2f}"
 
+
+# ==================================================
+# BOLD FORMATTING
+# ==================================================
+
+def bold_totals(row):
+
+    item = str(
+        row["Financial Statement Item"]
+    ).lower().strip()
+
+    important_items = [
+
+        # Balance sheet totals
+        "total assets",
+        "total current assets",
+        "total noncurrent assets",
+        "total non-current assets",
+        "total liabilities",
+        "total current liabilities",
+        "total noncurrent liabilities",
+        "total non-current liabilities",
+        "total stockholders' equity",
+        "total stockholders’ equity",
+        "total shareholders' equity",
+        "total liabilities and stockholders' equity",
+        "total liabilities and stockholders’ equity",
+        "total liabilities and shareholders' equity",
+        "total liabilities and shareholders’ equity",
+
+        # Income statement subtotals
+        "gross profit",
+        "total operating expenses",
+        "operating income",
+        "income before tax",
+        "net income"
+    ]
+
+    if item in important_items:
+
+        return ["font-weight: bold"] * len(row)
+
+    return [""] * len(row)
+
+
+# ==================================================
+# DISPLAY FINANCIAL STATEMENT SECTION
+# ==================================================
 
 def display_section(title, data):
 
@@ -214,28 +261,6 @@ def display_section(title, data):
             "Reported Value"
         ]
     ]
-
-    def bold_totals(row):
-
-        item = str(
-            row["Financial Statement Item"]
-        ).lower()
-
-        important_items = [
-            "gross profit",
-            "operating income",
-            "income before tax",
-            "net income"
-        ]
-
-        if (
-            "total" in item
-            or item in important_items
-        ):
-
-            return ["font-weight: bold"] * len(row)
-
-        return [""] * len(row)
 
     styled_display = display.style.apply(
         bold_totals,
@@ -303,7 +328,7 @@ def display_balance_sheet(balance_sheet):
 
             displayed_categories.extend(categories)
 
-    # Display any categories not covered above
+    # Display any remaining categories
     remaining_categories = (
         balance_sheet[
             ~balance_sheet["Category"].isin(displayed_categories)
@@ -417,7 +442,7 @@ def display_income_statement(income_statement):
 
             displayed_items.extend(labels)
 
-    # Display any remaining items
+    # Display remaining items
     remaining_data = income_statement[
         ~income_statement["Financial Statement Item"].isin(
             displayed_items
@@ -500,21 +525,18 @@ if selected_company:
         col1, col2, col3 = st.columns(3)
 
         with col1:
-
             st.metric(
                 "Company",
                 selected_company["title"]
             )
 
         with col2:
-
             st.metric(
                 "Ticker",
                 selected_company["ticker"]
             )
 
         with col3:
-
             st.metric(
                 "Filing Date",
                 filing.get("filing_date", "N/A")
