@@ -2,24 +2,30 @@
 """
 financial_summary.py
 
-Extracts the three headline balance sheet figures directly from
-SEC Company Facts for the selected annual filing:
+Extracts standardised financial position figures from SEC Company Facts.
 
-    1. Total Assets
-    2. Total Liabilities
-    3. Total Equity
+Includes:
+    1. Total assets
+    2. Current assets
+    3. Non-current assets
+    4. Total liabilities
+    5. Current liabilities
+    6. Non-current liabilities
+    7. Total equity
+    8. Reported equity components
 
-It matches the facts to the filing's reporting date and accession
-number wherever that information is available.
+Figures are matched to the selected annual filing wherever possible.
 
-If total equity is not reported in a suitable form, it calculates
-equity as Total Assets minus Total Liabilities and labels it as
-calculated rather than reported.
+Reported and calculated figures are clearly distinguished.
 """
 
+# ==================================================
+# FILING HELPERS
+# ==================================================
 
 def _normalise_accession(value):
     """Remove hyphens and spaces from an SEC accession number."""
+
     if value is None:
         return ""
 
@@ -51,11 +57,16 @@ def _get_filing_details(filing):
     return report_date, filing_date, accession
 
 
+# ==================================================
+# SEC FACT EXTRACTION
+# ==================================================
+
 def _get_instant_fact(company_facts, filing, tag):
     """
     Retrieve one USD instant fact from the selected filing.
 
     Instant facts have an end date but no start date.
+    Only annual 10-K filings are considered.
     """
 
     if not isinstance(company_facts, dict):
@@ -77,7 +88,10 @@ def _get_instant_fact(company_facts, filing, tag):
     if not isinstance(concept, dict):
         return None
 
-    entries = concept.get("units", {}).get("USD", [])
+    units = concept.get("units", {})
+
+    # Balance sheet monetary figures are normally reported in USD.
+    entries = units.get("USD", [])
 
     if not entries:
         return None
@@ -86,15 +100,13 @@ def _get_instant_fact(company_facts, filing, tag):
 
     for entry in entries:
 
-        # The fact must relate to the selected reporting date.
         if entry.get("end") != report_date:
             continue
 
-        # Balance sheet figures are instant facts, not duration facts.
+        # Instant facts must not have a start date.
         if entry.get("start"):
             continue
 
-        # Only annual filings are considered.
         if entry.get("form") not in ["10-K", "10-K/A"]:
             continue
 
@@ -103,7 +115,7 @@ def _get_instant_fact(company_facts, filing, tag):
     if not matching_entries:
         return None
 
-    # Prefer the exact accession number when available.
+    # Prefer exact accession number.
     if accession:
 
         target_accession = _normalise_accession(accession)
@@ -117,7 +129,7 @@ def _get_instant_fact(company_facts, filing, tag):
         if accession_matches:
             matching_entries = accession_matches
 
-    # Otherwise, prefer the filing date supplied by get_latest_10k().
+    # Otherwise prefer the supplied filing date.
     if filing_date:
 
         date_matches = [
@@ -128,7 +140,6 @@ def _get_instant_fact(company_facts, filing, tag):
         if date_matches:
             matching_entries = date_matches
 
-    # Use the most recently filed matching fact.
     matching_entries.sort(
         key=lambda entry: entry.get("filed", ""),
         reverse=True
@@ -136,12 +147,13 @@ def _get_instant_fact(company_facts, filing, tag):
 
     try:
         return float(matching_entries[0]["val"])
+
     except (ValueError, TypeError, KeyError):
         return None
 
 
 def _find_first_fact(company_facts, filing, candidate_tags):
-    """Find the first available fact from a list of possible tags."""
+    """Find the first available fact from a list of candidate tags."""
 
     for tag in candidate_tags:
 
@@ -152,6 +164,7 @@ def _find_first_fact(company_facts, filing, candidate_tags):
         )
 
         if value is not None:
+
             return {
                 "value": value,
                 "tag": tag
@@ -160,19 +173,130 @@ def _find_first_fact(company_facts, filing, candidate_tags):
     return None
 
 
+def _make_result(fact, calculated_value=None, calculated_source=None):
+    """Create a consistent result structure for a financial figure."""
+
+    if fact is not None:
+
+        return {
+            "value": fact["value"],
+            "source": f"Reported: {fact['tag']}",
+            "tag": fact["tag"],
+            "reported": True
+        }
+
+    if calculated_value is not None:
+
+        return {
+            "value": calculated_value,
+            "source": calculated_source or "Calculated",
+            "tag": None,
+            "reported": False
+        }
+
+    return {
+        "value": None,
+        "source": "Unavailable",
+        "tag": None,
+        "reported": False
+    }
+
+
+# ==================================================
+# EQUITY COMPONENTS
+# ==================================================
+
+def _get_equity_components(company_facts, filing):
+    """
+    Extract individual reported equity components.
+
+    These components are displayed individually.
+    They are not automatically added together because some
+    concepts can overlap or have company-specific meanings.
+    """
+
+    equity_candidates = {
+
+        "Common Stock": [
+            "CommonStocksIncludingAdditionalPaidInCapital",
+            "CommonStockValue",
+            "CommonStocksIncludingAdditionalPaidInCapitalMember"
+        ],
+
+        "Additional Paid-in Capital": [
+            "AdditionalPaidInCapital",
+            "AdditionalPaidInCapitalCommonStock",
+            "AdditionalPaidInCapitalPreferredStock"
+        ],
+
+        "Retained Earnings": [
+            "RetainedEarningsAccumulatedDeficit",
+            "RetainedEarnings"
+        ],
+
+        "Accumulated Other Comprehensive Income": [
+            "AccumulatedOtherComprehensiveIncomeLossNetOfTax",
+            "AccumulatedOtherComprehensiveIncomeLossNetOfTaxIncludingPortionAttributableToNoncontrollingInterest"
+        ],
+
+        "Treasury Stock": [
+            "TreasuryStockValue",
+            "TreasuryStockCommonValue"
+        ],
+
+        "Non-Controlling Interests": [
+            "MinorityInterest",
+            "MinorityInterestInSubsidiaries",
+            "RedeemableNoncontrollingInterestEquityCarryingAmount"
+        ],
+
+        "Preferred Stock": [
+            "PreferredStocksIncludingAdditionalPaidInCapital",
+            "PreferredStockValue"
+        ]
+    }
+
+    components = []
+
+    for label, tags in equity_candidates.items():
+
+        fact = _find_first_fact(
+            company_facts,
+            filing,
+            tags
+        )
+
+        if fact is not None:
+
+            components.append({
+                "label": label,
+                "value": fact["value"],
+                "source": f"Reported: {fact['tag']}",
+                "tag": fact["tag"],
+                "reported": True
+            })
+
+    return components
+
+
+# ==================================================
+# MAIN FINANCIAL SUMMARY
+# ==================================================
+
 def build_headline_metrics(company_facts, filing):
     """
-    Build the three headline balance sheet figures.
+    Build the standardised financial position summary.
 
-    Returns a dictionary containing:
-        total_assets
-        total_liabilities
-        total_equity
-        source labels
+    Returns:
+        total assets
+        current assets
+        non-current assets
+        total liabilities
+        current liabilities
+        non-current liabilities
+        total equity
+        equity components
         reconciliation information
-        reporting date
-
-    Reported and calculated figures are distinguished.
     """
 
     report_date, filing_date, accession = _get_filing_details(filing)
@@ -189,17 +313,59 @@ def build_headline_metrics(company_facts, filing):
         ]
     )
 
-    total_assets = (
-        assets_fact["value"]
-        if assets_fact
-        else None
+    total_assets = _make_result(assets_fact)
+
+    # --------------------------------------------------
+    # CURRENT ASSETS
+    # --------------------------------------------------
+
+    current_assets_fact = _find_first_fact(
+        company_facts,
+        filing,
+        [
+            "AssetsCurrent"
+        ]
     )
 
-    assets_source = (
-        f"Reported: {assets_fact['tag']}"
-        if assets_fact
-        else "Unavailable"
+    current_assets = _make_result(current_assets_fact)
+
+    # --------------------------------------------------
+    # NON-CURRENT ASSETS
+    # --------------------------------------------------
+
+    noncurrent_assets_fact = _find_first_fact(
+        company_facts,
+        filing,
+        [
+            "AssetsNoncurrent"
+        ]
     )
+
+    if noncurrent_assets_fact is not None:
+
+        noncurrent_assets = _make_result(
+            noncurrent_assets_fact
+        )
+
+    elif (
+        total_assets["value"] is not None
+        and current_assets["value"] is not None
+    ):
+
+        noncurrent_assets = _make_result(
+            None,
+            calculated_value=(
+                total_assets["value"]
+                - current_assets["value"]
+            ),
+            calculated_source=(
+                "Calculated: Total Assets minus Current Assets"
+            )
+        )
+
+    else:
+
+        noncurrent_assets = _make_result(None)
 
     # --------------------------------------------------
     # TOTAL LIABILITIES
@@ -213,24 +379,65 @@ def build_headline_metrics(company_facts, filing):
         ]
     )
 
-    total_liabilities = (
-        liabilities_fact["value"]
-        if liabilities_fact
-        else None
+    total_liabilities = _make_result(liabilities_fact)
+
+    # --------------------------------------------------
+    # CURRENT LIABILITIES
+    # --------------------------------------------------
+
+    current_liabilities_fact = _find_first_fact(
+        company_facts,
+        filing,
+        [
+            "LiabilitiesCurrent"
+        ]
     )
 
-    liabilities_source = (
-        f"Reported: {liabilities_fact['tag']}"
-        if liabilities_fact
-        else "Unavailable"
+    current_liabilities = _make_result(
+        current_liabilities_fact
     )
+
+    # --------------------------------------------------
+    # NON-CURRENT LIABILITIES
+    # --------------------------------------------------
+
+    noncurrent_liabilities_fact = _find_first_fact(
+        company_facts,
+        filing,
+        [
+            "LiabilitiesNoncurrent"
+        ]
+    )
+
+    if noncurrent_liabilities_fact is not None:
+
+        noncurrent_liabilities = _make_result(
+            noncurrent_liabilities_fact
+        )
+
+    elif (
+        total_liabilities["value"] is not None
+        and current_liabilities["value"] is not None
+    ):
+
+        noncurrent_liabilities = _make_result(
+            None,
+            calculated_value=(
+                total_liabilities["value"]
+                - current_liabilities["value"]
+            ),
+            calculated_source=(
+                "Calculated: Total Liabilities minus Current Liabilities"
+            )
+        )
+
+    else:
+
+        noncurrent_liabilities = _make_result(None)
 
     # --------------------------------------------------
     # TOTAL EQUITY
     # --------------------------------------------------
-
-    # Companies can report equity using different standard
-    # US GAAP concepts. We check several possible tags.
 
     equity_tags = [
         "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
@@ -279,45 +486,46 @@ def build_headline_metrics(company_facts, filing):
         else None
     )
 
-    # If total liabilities are unavailable, attempt to derive
-    # them from total liabilities and equity less reported equity.
+    # If total liabilities are missing, attempt to calculate
+    # them using liabilities and equity less reported equity.
 
     if (
-        total_liabilities is None
+        total_liabilities["value"] is None
         and liabilities_and_equity is not None
         and equity_facts
     ):
 
         selected_equity = equity_facts[0]
 
-        total_liabilities = (
-            liabilities_and_equity
-            - selected_equity["value"]
-        )
-
-        liabilities_source = (
-            "Calculated: Total Liabilities and Equity "
-            "less reported equity"
+        total_liabilities = _make_result(
+            None,
+            calculated_value=(
+                liabilities_and_equity
+                - selected_equity["value"]
+            ),
+            calculated_source=(
+                "Calculated: Total Liabilities and Equity "
+                "less reported equity"
+            )
         )
 
     # --------------------------------------------------
-    # SELECT THE MOST APPROPRIATE EQUITY FIGURE
+    # SELECT TOTAL EQUITY
     # --------------------------------------------------
 
-    total_equity = None
-    equity_source = "Unavailable"
+    total_equity = _make_result(None)
 
     if (
-        total_assets is not None
-        and total_liabilities is not None
+        total_assets["value"] is not None
+        and total_liabilities["value"] is not None
         and equity_facts
     ):
 
-        # The accounting equation gives us the expected total equity.
-        expected_equity = total_assets - total_liabilities
+        expected_equity = (
+            total_assets["value"]
+            - total_liabilities["value"]
+        )
 
-        # Prefer the reported equity figure that most closely
-        # agrees with the accounting equation.
         selected_equity = min(
             equity_facts,
             key=lambda item: abs(
@@ -331,51 +539,55 @@ def build_headline_metrics(company_facts, filing):
 
         tolerance = max(
             1_000_000,
-            abs(total_assets) * 0.005
+            abs(total_assets["value"]) * 0.005
         )
 
         if difference <= tolerance:
 
-            total_equity = selected_equity["value"]
-
-            equity_source = (
-                f"Reported: {selected_equity['tag']}"
+            total_equity = _make_result(
+                selected_equity
             )
 
         else:
 
-            # Do not present a potentially incomplete equity
-            # figure as total equity.
-            total_equity = expected_equity
-
-            equity_source = (
-                "Calculated: Total Assets minus Total Liabilities"
+            total_equity = _make_result(
+                None,
+                calculated_value=expected_equity,
+                calculated_source=(
+                    "Calculated: Total Assets minus Total Liabilities"
+                )
             )
 
     elif equity_facts:
 
-        # If the other headline figures are unavailable,
-        # retain the reported equity figure but identify it.
-        selected_equity = equity_facts[0]
-
-        total_equity = selected_equity["value"]
-
-        equity_source = (
-            f"Reported: {selected_equity['tag']}"
+        total_equity = _make_result(
+            equity_facts[0]
         )
 
     elif (
-        total_assets is not None
-        and total_liabilities is not None
+        total_assets["value"] is not None
+        and total_liabilities["value"] is not None
     ):
 
-        # If no suitable reported equity fact is available,
-        # calculate the balancing figure.
-        total_equity = total_assets - total_liabilities
-
-        equity_source = (
-            "Calculated: Total Assets minus Total Liabilities"
+        total_equity = _make_result(
+            None,
+            calculated_value=(
+                total_assets["value"]
+                - total_liabilities["value"]
+            ),
+            calculated_source=(
+                "Calculated: Total Assets minus Total Liabilities"
+            )
         )
+
+    # --------------------------------------------------
+    # EQUITY COMPONENTS
+    # --------------------------------------------------
+
+    equity_components = _get_equity_components(
+        company_facts,
+        filing
+    )
 
     # --------------------------------------------------
     # ACCOUNTING EQUATION CHECK
@@ -385,20 +597,20 @@ def build_headline_metrics(company_facts, filing):
     reconciliation_status = "Unable to check"
 
     if (
-        total_assets is not None
-        and total_liabilities is not None
-        and total_equity is not None
+        total_assets["value"] is not None
+        and total_liabilities["value"] is not None
+        and total_equity["value"] is not None
     ):
 
         reconciliation_difference = (
-            total_assets
-            - total_liabilities
-            - total_equity
+            total_assets["value"]
+            - total_liabilities["value"]
+            - total_equity["value"]
         )
 
         tolerance = max(
             1_000_000,
-            abs(total_assets) * 0.005
+            abs(total_assets["value"]) * 0.005
         )
 
         if abs(reconciliation_difference) <= tolerance:
@@ -414,17 +626,38 @@ def build_headline_metrics(company_facts, filing):
     # --------------------------------------------------
 
     return {
-        "total_assets": total_assets,
-        "total_liabilities": total_liabilities,
-        "total_equity": total_equity,
 
-        "assets_source": assets_source,
-        "liabilities_source": liabilities_source,
-        "equity_source": equity_source,
+        # Original headline figures.
+        "total_assets": total_assets["value"],
+        "total_liabilities": total_liabilities["value"],
+        "total_equity": total_equity["value"],
 
+        "assets_source": total_assets["source"],
+        "liabilities_source": total_liabilities["source"],
+        "equity_source": total_equity["source"],
+
+        # New asset breakdown.
+        "current_assets": current_assets["value"],
+        "current_assets_source": current_assets["source"],
+
+        "noncurrent_assets": noncurrent_assets["value"],
+        "noncurrent_assets_source": noncurrent_assets["source"],
+
+        # New liability breakdown.
+        "current_liabilities": current_liabilities["value"],
+        "current_liabilities_source": current_liabilities["source"],
+
+        "noncurrent_liabilities": noncurrent_liabilities["value"],
+        "noncurrent_liabilities_source": noncurrent_liabilities["source"],
+
+        # New equity breakdown.
+        "equity_components": equity_components,
+
+        # Reconciliation.
         "reconciliation_difference": reconciliation_difference,
         "reconciliation_status": reconciliation_status,
 
+        # Filing details.
         "report_date": report_date,
         "filing_date": filing_date
     }
