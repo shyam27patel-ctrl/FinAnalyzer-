@@ -161,6 +161,26 @@ div[data-testid="stDataFrame"] {
     border-radius: 8px;
 }
 
+/* Dashboard tab styling */
+
+.stTabs [data-baseweb="tab-list"] {
+    gap: 12px;
+    border-bottom: 1px solid #426482;
+}
+
+.stTabs [data-baseweb="tab"] {
+    background-color: #102f4b;
+    color: #e4edf5;
+    border-radius: 10px 10px 0 0;
+    padding: 14px 24px;
+    font-weight: 700;
+}
+
+.stTabs [aria-selected="true"] {
+    background-color: #147ac4;
+    color: white;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -1196,51 +1216,68 @@ if generate_dashboard:
 
     st.divider()
 
-    # 1. FINANCIAL RATIOS
+    # ==================================================
+    # THREE SEPARATE DASHBOARD TABS
+    # ==================================================
 
-    st.markdown("# 1. Financial Ratios")
+    ratio_tab, balance_tab, income_tab = st.tabs([
+        "📊 Financial Ratios",
+        "📋 Balance Sheet",
+        "📈 Income Statement"
+    ])
 
-    st.caption(
-        "12 key financial ratios calculated from extracted SEC financial statement figures. "
-        "Closing balance sheet figures are used rather than averages."
-    )
+    # TAB 1: FINANCIAL RATIOS
 
-    display_ratios(
-        balance_sheet,
-        income_statement
-    )
+    with ratio_tab:
+
+        st.markdown("# Financial Ratios")
+
+        st.caption(
+            "12 key financial ratios calculated from extracted SEC "
+            "financial statement figures. Closing balance sheet "
+            "figures are used rather than averages."
+        )
+
+        display_ratios(
+            balance_sheet,
+            income_statement
+        )
+
+    # TAB 2: BALANCE SHEET
+
+    with balance_tab:
+
+        st.markdown("# Balance Sheet")
+
+        st.caption(
+            "A breakdown of the company's assets, liabilities "
+            "and shareholders' equity."
+        )
+
+        display_balance_sheet(
+            balance_sheet
+        )
+
+    # TAB 3: INCOME STATEMENT
+
+    with income_tab:
+
+        st.markdown("# Income Statement")
+
+        st.caption(
+            "A breakdown of the company's revenue, expenses "
+            "and profitability."
+        )
+
+        display_income_statement(
+            income_statement
+        )
+
+    # ==================================================
+    # BALANCE SHEET VALIDATION
+    # ==================================================
 
     st.divider()
-
-    # 2. BALANCE SHEET
-
-    st.markdown("# 2. Balance Sheet")
-
-    st.caption(
-        "A breakdown of the company's assets, liabilities and shareholders' equity."
-    )
-
-    display_balance_sheet(
-        balance_sheet
-    )
-
-    st.divider()
-
-    # 3. INCOME STATEMENT
-
-    st.markdown("# 3. Income Statement")
-
-    st.caption(
-        "A breakdown of the company's revenue, expenses and profitability."
-    )
-
-    display_income_statement(
-        income_statement
-    )
-
-    st.divider()
-
-    # VALIDATION
 
     st.markdown("# Balance Sheet Validation")
 
@@ -1250,7 +1287,9 @@ if generate_dashboard:
 
     st.write(validation)
 
+    # ==================================================
     # SOURCE
+    # ==================================================
 
     st.divider()
 
