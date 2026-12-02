@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import re
@@ -19,6 +20,8 @@ from financial_summary import build_headline_metrics
 from historical_performance import (
     display_historical_performance
 )
+
+from company_comparison import display_company_comparison
 
 
 # ==================================================
@@ -1922,14 +1925,15 @@ st.caption(
 
 
 # ==================================================
-# FIVE DASHBOARD TABS
+# SIX DASHBOARD TABS
 # ==================================================
 
-main_tab, ratio_tab, income_tab, history_tab, sherlock_tab = st.tabs([
+main_tab, ratio_tab, income_tab, history_tab, comparison_tab, sherlock_tab = st.tabs([
     "🏠 Main Dashboard",
     "📊 Financial Ratios",
     "📈 Income Statement",
     "📉 Historical Performance",
+    "⚖️ Company Comparison",
     "🔎 Ask Sherlock"
 ])
 
@@ -2049,7 +2053,19 @@ with history_tab:
 
 
 # ==================================================
-# TAB 5: ASK SHERLOCK
+# TAB 5: COMPANY COMPARISON
+# ==================================================
+
+with comparison_tab:
+
+    display_company_comparison(
+        companies_df,
+        calculate_ratios
+    )
+
+
+# ==================================================
+# TAB 6: ASK SHERLOCK
 # ==================================================
 
 with sherlock_tab:
