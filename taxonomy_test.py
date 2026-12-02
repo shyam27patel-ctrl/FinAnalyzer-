@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import re
@@ -533,6 +534,7 @@ if not st.session_state.show_dashboard:
     )
 
     with hero_text:
+
         st.markdown("""
         <div class="hero-eyebrow">
             YOUR FINANCIAL ANALYSIS TOOL
@@ -544,23 +546,27 @@ if not st.session_state.show_dashboard:
                 Analyse the business.
             </span>
         </div>
-
-        <div class="hero-description">
-            FinAnalyzer is a web dashboard (built with Streamlit)
-            that turns a public company's SEC filings into an
-            easy-to-read financial analysis.
-
-            <p><strong>These are the following features:</strong></p>
-
-            <ul>
-                <li>📊 Financial Ratios</li>
-                <li>📈 Income Statement</li>
-                <li>📉 Historical Performance</li>
-                <li>⚖️ Company Comparison, for comparing companies side by side</li>
-                <li>🔎 Ask Sherlock, an AI assistant for questions about the financials.</li>
-            </ul>
-        </div>
         """, unsafe_allow_html=True)
+
+        # IMPORTANT:
+        # This section deliberately uses native Streamlit Markdown.
+        # It does not contain HTML tags.
+
+        st.markdown(
+            "FinAnalyzer is a web dashboard (built with Streamlit) "
+            "that turns a public company's SEC filings into an "
+            "easy-to-read financial analysis."
+        )
+
+        st.markdown("**These are the following features:**")
+
+        st.markdown("""
+        - 📊 Financial Ratios
+        - 📈 Income Statement
+        - 📉 Historical Performance
+        - ⚖️ Company Comparison, for comparing companies side by side
+        - 🔎 Ask Sherlock, an AI assistant for questions about the financials.
+        """)
 
     with hero_image:
         st.image(
