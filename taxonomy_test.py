@@ -29,7 +29,7 @@ from company_comparison import display_company_comparison
 # ==================================================
 
 st.set_page_config(
-    page_title="FinAnalyzer | Sherlock Loans",
+    page_title="FinAlzyer | Sherlock Loans",
     page_icon="sherlock_loans_logo.png",
     layout="wide"
 )
@@ -515,7 +515,7 @@ if not st.session_state.show_dashboard:
     with name_col:
         st.markdown("""
         <div class="brand-name">
-            Fin<span class="brand-blue">Analyzer</span>
+            Fin<span class="brand-blue">Alzyer</span>
         </div>
         """, unsafe_allow_html=True)
 
@@ -548,12 +548,8 @@ if not st.session_state.show_dashboard:
         </div>
         """, unsafe_allow_html=True)
 
-        # IMPORTANT:
-        # This section deliberately uses native Streamlit Markdown.
-        # It does not contain HTML tags.
-
         st.markdown(
-            "FinAnalyzer is a web dashboard (built with Streamlit) "
+            "FinAlzyer is a web dashboard (built with Streamlit) "
             "that turns a public company's SEC filings into an "
             "easy-to-read financial analysis."
         )
@@ -712,7 +708,7 @@ if not st.session_state.show_dashboard:
 
     with footer_col2:
         st.caption(
-            "FinAnalyzer | Financial analysis powered by SEC data"
+            "FinAlzyer | Financial analysis powered by SEC data"
         )
 
     st.stop()
@@ -741,7 +737,7 @@ with header_col1:
         )
 
     with title_col:
-        st.title("FinAnalyzer")
+        st.title("FinAlzyer")
         st.caption("Financial Statement Analysis Dashboard")
 
 with header_col2:
@@ -1393,7 +1389,7 @@ def ask_sherlock(question, conversation_history, company_context):
 
     system_prompt = f"""
 You are Sherlock Loans, the friendly British financial detective
-and AI assistant for the FinAnalyzer website.
+and AI assistant for the FinAlzyer website.
 
 YOUR PERSONALITY
 
