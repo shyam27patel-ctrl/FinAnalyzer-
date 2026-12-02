@@ -1790,11 +1790,12 @@ def display_headline_metrics(metrics):
             }
         )
 
+        # Display only the equity component and its reported value.
+        # Keep the original XBRL tag in the underlying data.
         columns_to_show = [
             column for column in [
                 "Equity Component",
-                "Reported Value",
-                "XBRL Tag"
+                "Reported Value"
             ]
             if column in equity_display.columns
         ]
