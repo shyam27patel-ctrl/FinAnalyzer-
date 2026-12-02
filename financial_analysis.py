@@ -2,7 +2,6 @@
 import pandas as pd
 
 from datetime import date
-from functools import lru_cache
 from xbrl_taxonomy import get_usable_balance_sheet_tags
 
 
@@ -58,13 +57,18 @@ DISPLAY_LABELS = {
     "Liabilities": "Total Liabilities",
     "LiabilitiesCurrent": "Total Current Liabilities",
     "LiabilitiesNoncurrent": "Total Noncurrent Liabilities",
-    "StockholdersEquity": "Total Shareholders' Equity",
+
+    "StockholdersEquity": "Total Stockholders' Equity",
     "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest":
         "Total Equity Including Noncontrolling Interests",
+
     "LiabilitiesAndStockholdersEquity": "Total Liabilities and Equity",
+    "LiabilitiesAndPartnersCapital": "Total Liabilities and Partners' Capital",
+
     "CashAndCashEquivalentsAtCarryingValue": "Cash and Cash Equivalents",
     "CashCashEquivalentsAndShortTermInvestments":
         "Cash, Cash Equivalents, and Short-Term Investments",
+
     "AccountsReceivableNetCurrent": "Accounts Receivable, Net",
     "InventoryNet": "Inventory, Net",
     "ShortTermInvestments": "Short-Term Investments",
@@ -76,19 +80,32 @@ DISPLAY_LABELS = {
 
 
 # ==================================================
-# IMPORTANT BALANCE SHEET TOTAL TAGS
+# REPORTED BALANCE SHEET TOTALS
 # ==================================================
 
 TOTAL_TAGS = {
     "Assets",
     "AssetsCurrent",
     "AssetsNoncurrent",
+
     "Liabilities",
     "LiabilitiesCurrent",
     "LiabilitiesNoncurrent",
+
     "StockholdersEquity",
     "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+
     "LiabilitiesAndStockholdersEquity",
+    "LiabilitiesAndPartnersCapital",
+
+    "TemporaryEquity",
+    "TemporaryEquityCarryingAmountAttributableToParent",
+
+    "MinorityInterest",
+    "NoncontrollingInterestInConsolidatedEntity",
+
+    "PartnersCapital",
+    "PartnersCapitalAttributableToParent",
 }
 
 
@@ -97,7 +114,15 @@ TOTAL_TAGS = {
 # ==================================================
 
 def get_us_gaap_facts(company_facts):
-    return company_facts.get("facts", {}).get("us-gaap", {})
+
+    if not isinstance(company_facts, dict):
+        return {}
+
+    return (
+        company_facts
+        .get("facts", {})
+        .get("us-gaap", {})
+    )
 
 
 def find_financial_fact(
@@ -106,10 +131,19 @@ def find_financial_fact(
     candidate_tags,
     statement_type
 ):
+
     gaap_facts = get_us_gaap_facts(company_facts)
 
-    report_date = filing["report_date"]
-    accession = filing["accession_number"]
+    report_date = filing.get("report_date")
+    accession = filing.get("accession_number")
+
+    if not report_date or not accession:
+        return None
+
+    try:
+        report_date_obj = date.fromisoformat(report_date)
+    except (ValueError, TypeError):
+        return None
 
     for tag in candidate_tags:
 
@@ -130,7 +164,7 @@ def find_financial_fact(
                 if record.get("accn") != accession:
                     continue
 
-                if record.get("form") != "10-K":
+                if record.get("form") not in ["10-K", "10-K/A"]:
                     continue
 
                 if statement_type == "instant":
@@ -147,38 +181,51 @@ def find_financial_fact(
                     if not start_date:
                         continue
 
-                    start = date.fromisoformat(start_date)
-                    end = date.fromisoformat(report_date)
+                    try:
+                        start = date.fromisoformat(start_date)
+                        end = date.fromisoformat(record["end"])
+                    except (ValueError, TypeError):
+                        continue
 
                     duration = (end - start).days
 
                     if 300 <= duration <= 380:
                         matching_records.append(record)
 
-            if matching_records:
+            if not matching_records:
+                continue
 
-                if statement_type == "duration":
-                    matching_records.sort(
-                        key=lambda x: abs(
+            if statement_type == "duration":
+
+                matching_records.sort(
+                    key=lambda record: (
+                        abs(
                             (
-                                date.fromisoformat(x["end"])
-                                - date.fromisoformat(x["start"])
+                                date.fromisoformat(record["end"])
+                                - date.fromisoformat(record["start"])
                             ).days - 365
-                        )
-                    )
-                else:
-                    matching_records.sort(
-                        key=lambda x: x.get("filed", ""),
-                        reverse=True
-                    )
+                        ),
+                        record.get("filed", "")
+                    ),
+                    reverse=False
+                )
 
-                selected = matching_records[0]
+            else:
 
-                return {
-                    "value": selected["val"],
-                    "tag": tag,
-                    "unit": unit
-                }
+                matching_records.sort(
+                    key=lambda record: record.get("filed", ""),
+                    reverse=True
+                )
+
+            selected = matching_records[0]
+
+            return {
+                "value": selected["val"],
+                "tag": tag,
+                "unit": unit,
+                "start": selected.get("start"),
+                "end": selected.get("end"),
+            }
 
     return None
 
@@ -187,76 +234,229 @@ def find_financial_fact(
 # BALANCE SHEET CLASSIFICATION
 # ==================================================
 
-def classify_balance_sheet_tag(tag, category):
+def normalise_account_text(value):
 
-    tag_lower = tag.lower()
+    return "".join(
+        character.lower()
+        for character in str(value)
+        if character.isalnum()
+    )
 
-    # Main reported totals
+
+def classify_balance_sheet_tag(tag, category, label=None):
+
+    tag_text = normalise_account_text(tag)
+    label_text = normalise_account_text(label or "")
+
+    combined = tag_text + " " + label_text
+
+    # Reported totals must never be classified as ordinary accounts.
     if tag in TOTAL_TAGS:
         return "Reported Total"
 
-    # Current assets
+    # --------------------------------------------------
+    # CURRENT ASSETS
+    # --------------------------------------------------
+
     if category == "Current Assets":
-        if "cash" in tag_lower:
+
+        if "cash" in combined:
             return "Cash and Cash Equivalents"
-        if "receivable" in tag_lower:
-            return "Receivables"
-        if "inventory" in tag_lower:
-            return "Inventory"
-        if "prepaid" in tag_lower:
-            return "Prepaid Expenses"
-        if "investment" in tag_lower:
+
+        if "marketablesecurit" in combined:
             return "Short-Term Investments"
+
+        if "shortterminvestment" in combined:
+            return "Short-Term Investments"
+
+        if "receivable" in combined:
+            return "Receivables"
+
+        if "inventory" in combined or "inventories" in combined:
+            return "Inventory"
+
+        if "prepaid" in combined:
+            return "Prepaid Expenses"
+
+        if "contractasset" in combined:
+            return "Contract Assets"
+
+        if "taxasset" in combined or "incometaxreceivable" in combined:
+            return "Current Tax Assets"
+
+        if "derivativeasset" in combined:
+            return "Derivative Assets"
+
         return "Other Current Assets"
 
-    # Noncurrent assets
-    if category == "Noncurrent Assets":
-        if "propertyplantandequipment" in tag_lower:
-            return "Property, Plant and Equipment"
-        if "goodwill" in tag_lower:
+    # --------------------------------------------------
+    # NONCURRENT ASSETS
+    # --------------------------------------------------
+
+    if category in ["Noncurrent Assets", "Non-Current Assets"]:
+
+        if "goodwill" in combined:
             return "Goodwill"
-        if "intangible" in tag_lower:
+
+        if "propertyplantandequipment" in combined or "fixedasset" in combined:
+            return "Property, Plant and Equipment"
+
+        if "accumulateddepreciation" in combined:
+            return "Accumulated Depreciation"
+
+        if "intangible" in combined:
             return "Intangible Assets"
-        if "lease" in tag_lower:
+
+        if "operatingleaserightofuse" in combined:
             return "Lease Assets"
-        if "investment" in tag_lower:
+
+        if "financeleaserightofuse" in combined:
+            return "Lease Assets"
+
+        if "lease" in combined and "asset" in combined:
+            return "Lease Assets"
+
+        if "investment" in combined or "marketablesecurit" in combined:
             return "Long-Term Investments"
+
+        if "equitymethod" in combined:
+            return "Equity Method Investments"
+
+        if "deferredtaxasset" in combined:
+            return "Deferred Tax Assets"
+
+        if "receivable" in combined:
+            return "Long-Term Receivables"
+
+        if "contractasset" in combined:
+            return "Long-Term Contract Assets"
+
+        if "pensionasset" in combined:
+            return "Pension Assets"
+
+        if "derivativeasset" in combined:
+            return "Derivative Assets"
+
         return "Other Noncurrent Assets"
 
-    # Current liabilities
+    # --------------------------------------------------
+    # CURRENT LIABILITIES
+    # --------------------------------------------------
+
     if category == "Current Liabilities":
-        if "accountspayable" in tag_lower:
+
+        if "accountspayable" in combined:
             return "Accounts Payable"
-        if "debt" in tag_lower or "borrow" in tag_lower:
+
+        if "shorttermdebt" in combined:
             return "Short-Term Debt"
-        if "lease" in tag_lower:
+
+        if "currentportionoflongtermdebt" in combined:
+            return "Short-Term Debt"
+
+        if "commercialpaper" in combined:
+            return "Short-Term Debt"
+
+        if "borrow" in combined or "debt" in combined:
+            return "Short-Term Debt"
+
+        if "leaseliabilit" in combined:
             return "Current Lease Liabilities"
-        if "tax" in tag_lower:
+
+        if "incometaxpayable" in combined:
             return "Current Tax Liabilities"
-        if "accrued" in tag_lower:
+
+        if "taxpayable" in combined:
+            return "Current Tax Liabilities"
+
+        if "accrued" in combined:
             return "Accrued Expenses"
+
+        if "contractliabilit" in combined:
+            return "Contract Liabilities"
+
+        if "deferredrevenue" in combined:
+            return "Deferred Revenue"
+
+        if "dividendpayable" in combined:
+            return "Dividends Payable"
+
+        if "pension" in combined:
+            return "Pension Liabilities"
+
+        if "derivativeliabilit" in combined:
+            return "Derivative Liabilities"
+
         return "Other Current Liabilities"
 
-    # Noncurrent liabilities
-    if category == "Noncurrent Liabilities":
-        if "debt" in tag_lower or "borrow" in tag_lower:
-            return "Long-Term Debt"
-        if "lease" in tag_lower:
+    # --------------------------------------------------
+    # NONCURRENT LIABILITIES
+    # --------------------------------------------------
+
+    if category in ["Noncurrent Liabilities", "Non-Current Liabilities"]:
+
+        if "leaseliabilit" in combined:
             return "Long-Term Lease Liabilities"
-        if "tax" in tag_lower:
+
+        if "deferredtaxliabilit" in combined:
             return "Deferred Tax Liabilities"
+
+        if "taxliabilit" in combined:
+            return "Tax Liabilities"
+
+        if "debt" in combined or "borrow" in combined:
+            return "Long-Term Debt"
+
+        if "pension" in combined or "postretirement" in combined:
+            return "Pension and Retirement Liabilities"
+
+        if "contractliabilit" in combined:
+            return "Long-Term Contract Liabilities"
+
+        if "deferredrevenue" in combined:
+            return "Long-Term Deferred Revenue"
+
+        if "derivativeliabilit" in combined:
+            return "Derivative Liabilities"
+
+        if "contingenc" in combined or "environmentalliabilit" in combined:
+            return "Other Long-Term Obligations"
+
         return "Other Noncurrent Liabilities"
 
-    if category == "Equity":
-        if "retainedearnings" in tag_lower:
+    # --------------------------------------------------
+    # EQUITY
+    # --------------------------------------------------
+
+    if category in ["Equity", "Stockholders' Equity"]:
+
+        if "retainedearnings" in combined:
             return "Retained Earnings"
-        if "commonstock" in tag_lower:
-            return "Common Stock"
-        if "additionalpaidincapital" in tag_lower:
+
+        if "additionalpaidincapital" in combined:
             return "Additional Paid-In Capital"
+
+        if "commonstock" in combined:
+            return "Common Stock"
+
+        if "preferredstock" in combined:
+            return "Preferred Stock"
+
+        if "treasurystock" in combined:
+            return "Treasury Stock"
+
+        if "accumulatedothercomprehensiveincome" in combined:
+            return "Accumulated Other Comprehensive Income"
+
+        if "noncontrollinginterest" in combined or "minorityinterest" in combined:
+            return "Noncontrolling Interests"
+
+        if "partner" in combined or "member" in combined:
+            return "Partners' or Members' Capital"
+
         return "Other Equity"
 
-    return category
+    return category or "Other / Specialist"
 
 
 # ==================================================
@@ -269,10 +469,24 @@ def build_balance_sheet(company_facts, filing):
 
     rows = []
 
+    if usable_tags is None or usable_tags.empty:
+        return pd.DataFrame(columns=[
+            "Category",
+            "Financial Statement Item",
+            "Value",
+            "XBRL Tag",
+            "Unit",
+            "Classification",
+            "Source"
+        ])
+
     for _, taxonomy_row in usable_tags.iterrows():
 
-        tag = taxonomy_row["Tag"]
-        category = taxonomy_row["Category"]
+        tag = taxonomy_row.get("Tag")
+        category = taxonomy_row.get("Category")
+
+        if not isinstance(tag, str) or not tag:
+            continue
 
         result = find_financial_fact(
             company_facts,
@@ -286,20 +500,27 @@ def build_balance_sheet(company_facts, filing):
 
         taxonomy_label = taxonomy_row.get("Label")
 
+        if pd.isna(taxonomy_label) or not taxonomy_label:
+            taxonomy_label = tag
+
         label = DISPLAY_LABELS.get(
             tag,
-            taxonomy_label if pd.notna(taxonomy_label) else tag
+            taxonomy_label
         )
 
-        # Keep reported totals distinct from their components
         if tag in TOTAL_TAGS:
+
             display_category = "Reported Totals"
             classification = "Reported Total"
+
         else:
+
             display_category = category
+
             classification = classify_balance_sheet_tag(
                 tag,
-                category
+                category,
+                label
             )
 
         rows.append({
@@ -327,15 +548,46 @@ def build_balance_sheet(company_facts, filing):
 
     balance_sheet = pd.DataFrame(rows)
 
+    # Each standard XBRL concept appears only once.
     balance_sheet = balance_sheet.drop_duplicates(
-        subset=["XBRL Tag"]
+        subset=["XBRL Tag"],
+        keep="first"
+    )
+
+    # Put reported totals at the top.
+    category_order = {
+        "Reported Totals": 0,
+        "Current Assets": 1,
+        "Noncurrent Assets": 2,
+        "Non-Current Assets": 2,
+        "Current Liabilities": 3,
+        "Noncurrent Liabilities": 4,
+        "Non-Current Liabilities": 4,
+        "Equity": 5,
+        "Stockholders' Equity": 5,
+        "Other / Specialist": 6,
+    }
+
+    balance_sheet["_sort_order"] = (
+        balance_sheet["Category"]
+        .map(category_order)
+        .fillna(7)
     )
 
     balance_sheet = balance_sheet.sort_values(
-        by=["Category", "Financial Statement Item"]
-    ).reset_index(drop=True)
+        by=[
+            "_sort_order",
+            "Category",
+            "Financial Statement Item"
+        ],
+        kind="stable"
+    )
 
-    return balance_sheet
+    balance_sheet = balance_sheet.drop(
+        columns=["_sort_order"]
+    )
+
+    return balance_sheet.reset_index(drop=True)
 
 
 # ==================================================
@@ -379,6 +631,9 @@ def validate_balance_sheet(balance_sheet):
 
     def get_value(tag):
 
+        if balance_sheet is None or balance_sheet.empty:
+            return None
+
         rows = balance_sheet[
             balance_sheet["XBRL Tag"] == tag
         ]
@@ -386,7 +641,10 @@ def validate_balance_sheet(balance_sheet):
         if rows.empty:
             return None
 
-        return float(rows.iloc[0]["Value"])
+        try:
+            return float(rows.iloc[0]["Value"])
+        except (ValueError, TypeError):
+            return None
 
     def add_check(name, calculation, actual, expected):
 
@@ -433,12 +691,14 @@ def validate_balance_sheet(balance_sheet):
         and current_assets is not None
         and noncurrent_assets is not None
     ):
+
         add_check(
             "Total Assets",
             "Current Assets + Noncurrent Assets = Total Assets",
             current_assets + noncurrent_assets,
             total_assets
         )
+
     else:
         unavailable("Total Assets")
 
@@ -449,12 +709,14 @@ def validate_balance_sheet(balance_sheet):
         and current_liabilities is not None
         and noncurrent_liabilities is not None
     ):
+
         add_check(
             "Total Liabilities",
             "Current Liabilities + Noncurrent Liabilities = Total Liabilities",
             current_liabilities + noncurrent_liabilities,
             total_liabilities
         )
+
     else:
         unavailable("Total Liabilities")
 
@@ -465,12 +727,14 @@ def validate_balance_sheet(balance_sheet):
         and equity is not None
         and total_assets is not None
     ):
+
         add_check(
             "Accounting Equation",
             "Total Liabilities + Shareholders' Equity = Total Assets",
             total_liabilities + equity,
             total_assets
         )
+
     else:
         unavailable("Accounting Equation")
 
@@ -480,12 +744,14 @@ def validate_balance_sheet(balance_sheet):
         liabilities_equity is not None
         and total_assets is not None
     ):
+
         add_check(
             "Liabilities and Equity",
             "Total Liabilities and Equity = Total Assets",
             liabilities_equity,
             total_assets
         )
+
     else:
         unavailable("Liabilities and Equity")
 
