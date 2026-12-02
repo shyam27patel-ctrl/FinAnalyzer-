@@ -34,7 +34,6 @@ st.set_page_config(
     layout="wide"
 )
 
-# Consistent logo size throughout the website
 LOGO_WIDTH = 120
 
 for key, default in {
@@ -552,9 +551,7 @@ if not st.session_state.show_dashboard:
             that turns a public company's SEC filings into an
             easy-to-read financial analysis.
 
-            <br><br>
-
-            These are the following features:
+            <p><strong>These are the following features:</strong></p>
 
             <ul>
                 <li>📊 Financial Ratios</li>
