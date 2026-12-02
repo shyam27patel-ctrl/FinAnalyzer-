@@ -177,53 +177,84 @@ div[data-testid="stTextInput"] input {
     border-radius: 10px;
 }
 
-/* COMPANY DROPDOWN: DARK TEXT */
 
-div[data-testid="stSelectbox"] [data-baseweb="select"] {
+/* ==================================================
+   COMPANY DROPDOWN - DARK TEXT
+   ================================================== */
+
+/* Dropdown background */
+div[data-testid="stSelectbox"] [data-baseweb="select"],
+div[data-testid="stSelectbox"] [data-baseweb="select"] > div {
     background-color: #dceaf5 !important;
 }
 
-div[data-testid="stSelectbox"] [data-baseweb="select"] * {
+/* Selected company text */
+div[data-testid="stSelectbox"] [data-baseweb="select"] *,
+div[data-testid="stSelectbox"] [role="combobox"],
+div[data-testid="stSelectbox"] input {
     color: #071d30 !important;
     -webkit-text-fill-color: #071d30 !important;
 }
 
-div[data-testid="stSelectbox"] [data-baseweb="select"] svg {
+/* Dropdown arrow */
+div[data-testid="stSelectbox"] svg {
     fill: #071d30 !important;
-}
-
-div[data-baseweb="popover"] [data-baseweb="menu"] {
-    background-color: #dceaf5 !important;
-}
-
-div[data-baseweb="popover"] [role="option"] {
-    color: #071d30 !important;
-    background-color: #dceaf5 !important;
-}
-
-div[data-baseweb="popover"] [role="option"] * {
     color: #071d30 !important;
 }
 
-div[data-baseweb="popover"] [role="option"]:hover {
+/* Open dropdown menu */
+div[data-baseweb="popover"],
+div[data-baseweb="popover"] > div,
+div[data-baseweb="popover"] ul,
+div[data-baseweb="menu"] {
+    background-color: #dceaf5 !important;
+}
+
+/* Individual dropdown options */
+div[data-baseweb="popover"] [role="option"],
+div[data-baseweb="popover"] [role="option"] *,
+div[data-baseweb="popover"] li {
+    color: #071d30 !important;
+    -webkit-text-fill-color: #071d30 !important;
+    background-color: #dceaf5 !important;
+}
+
+/* Dropdown option hover */
+div[data-baseweb="popover"] [role="option"]:hover,
+div[data-baseweb="popover"] li:hover {
     background-color: #b9d5e9 !important;
 }
 
-/* SUCCESS MESSAGES: DARK TEXT */
-
-div[data-testid="stAlert"][kind="success"] {
-    background-color: #dceaf5 !important;
-    border: 1px solid #70c5f5 !important;
-}
-
-div[data-testid="stAlert"][kind="success"] * {
+/* Dropdown search/input text */
+div[data-baseweb="popover"] input {
     color: #071d30 !important;
     -webkit-text-fill-color: #071d30 !important;
 }
 
-div[data-testid="stAlert"][kind="success"] svg {
-    fill: #071d30 !important;
+
+/* ==================================================
+   CUSTOM SUCCESS MESSAGES
+   ================================================== */
+
+.custom-success-message {
+    background-color: #dceaf5 !important;
+    color: #071d30 !important;
+    border: 1px solid #70c5f5;
+    border-left: 5px solid #147ac4;
+    border-radius: 9px;
+    padding: 13px 17px;
+    margin: 12px 0;
+    font-size: 15px;
+    font-weight: 700;
 }
+
+.custom-success-message p,
+.custom-success-message span,
+.custom-success-message strong {
+    color: #071d30 !important;
+    -webkit-text-fill-color: #071d30 !important;
+}
+
 
 /* METRIC CARDS */
 
@@ -1819,10 +1850,12 @@ def display_headline_metrics(metrics):
 
     if reconciliation_status == "Reconciles":
 
-        st.success(
-            "The accounting equation reconciles: "
-            "Total Assets = Total Liabilities + Total Equity."
-        )
+        st.markdown("""
+        <div class="custom-success-message">
+            ✓ The accounting equation reconciles:
+            Total Assets = Total Liabilities + Total Equity.
+        </div>
+        """, unsafe_allow_html=True)
 
     elif reconciliation_status == "Does not reconcile":
 
@@ -1940,7 +1973,13 @@ if (
     st.stop()
 
 
-st.success("Financial dashboard generated successfully.")
+# CUSTOM DASHBOARD SUCCESS MESSAGE
+
+st.markdown("""
+<div class="custom-success-message">
+    ✓ Financial dashboard generated successfully.
+</div>
+""", unsafe_allow_html=True)
 
 
 # ==================================================
