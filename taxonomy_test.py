@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import re
@@ -109,90 +108,78 @@ companies_df["title"] = companies_df["title"].astype(str)
 
 if not st.session_state.show_dashboard:
 
-    # ----------------------------------------------
     # BRANDING
-    # ----------------------------------------------
 
-    st.markdown(
-        """
-        <div style="
-            padding: 12px 0 20px 0;
-            border-bottom: 1px solid #444444;
-            margin-bottom: 35px;
+    st.html("""
+    <div style="
+        padding: 12px 0 20px 0;
+        border-bottom: 1px solid #444444;
+        margin-bottom: 35px;
+    ">
+        <span style="
+            font-size: 30px;
+            font-weight: 700;
         ">
-            <span style="
-                font-size: 30px;
-                font-weight: 700;
-            ">
-                📊 FinAnalyzer
-            </span>
+            📊 FinAnalyzer
+        </span>
 
-            <span style="
-                float: right;
-                font-size: 14px;
-                padding-top: 12px;
-                color: #999999;
-            ">
-                FINANCIAL ANALYSIS PLATFORM
-            </span>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+        <span style="
+            float: right;
+            font-size: 14px;
+            padding-top: 12px;
+            color: #999999;
+        ">
+            FINANCIAL ANALYSIS PLATFORM
+        </span>
+    </div>
+    """)
 
-    # ----------------------------------------------
     # MAIN HERO BANNER
-    # ----------------------------------------------
 
-    st.markdown(
-        """
+    st.html("""
+    <div style="
+        background: linear-gradient(120deg, #10243A, #1D405B);
+        padding: 55px 45px;
+        border-radius: 14px;
+        margin-bottom: 30px;
+    ">
+
         <div style="
-            background: linear-gradient(120deg, #10243A, #1D405B);
-            padding: 55px 45px;
-            border-radius: 14px;
-            margin-bottom: 30px;
+            color: #80C7FF;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            margin-bottom: 18px;
         ">
-
-            <div style="
-                color: #80C7FF;
-                font-size: 14px;
-                font-weight: 600;
-                letter-spacing: 2px;
-                margin-bottom: 18px;
-            ">
-                YOUR FINANCIAL ANALYSIS TOOL
-            </div>
-
-            <div style="
-                color: white;
-                font-size: 42px;
-                font-weight: 700;
-                line-height: 1.2;
-                margin-bottom: 18px;
-            ">
-                Understand the numbers.<br>
-                Analyse the business.
-            </div>
-
-            <div style="
-                color: #D5E2ED;
-                font-size: 18px;
-                max-width: 700px;
-                line-height: 1.6;
-            ">
-                Explore company financial statements and calculate
-                key financial ratios using information from official
-                SEC filings.
-            </div>
-
+            YOUR FINANCIAL ANALYSIS TOOL
         </div>
-        """,
-        unsafe_allow_html=True
-    )
 
-    # ----------------------------------------------
+        <div style="
+            color: white;
+            font-size: 42px;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 18px;
+        ">
+            Understand the numbers.<br>
+            Analyse the business.
+        </div>
+
+        <div style="
+            color: #D5E2ED;
+            font-size: 18px;
+            max-width: 700px;
+            line-height: 1.6;
+        ">
+            Explore company financial statements and calculate
+            key financial ratios using information from official
+            SEC filings.
+        </div>
+
+    </div>
+    """)
+
     # COMPANY SEARCH
-    # ----------------------------------------------
 
     st.markdown("## Start analysing a company")
 
@@ -273,9 +260,7 @@ if not st.session_state.show_dashboard:
 
     st.divider()
 
-    # ----------------------------------------------
     # FEATURES
-    # ----------------------------------------------
 
     st.markdown("## What you can analyse")
 
@@ -1022,9 +1007,7 @@ if st.button(
 
     st.success("Financial dashboard generated successfully.")
 
-    # ------------------------------------------
     # COMPANY OVERVIEW
-    # ------------------------------------------
 
     st.markdown("### Company Overview")
 
@@ -1054,9 +1037,7 @@ if st.button(
 
     st.divider()
 
-    # ------------------------------------------
     # FINANCIAL RATIOS
-    # ------------------------------------------
 
     st.markdown("# Financial Ratios")
 
@@ -1072,9 +1053,7 @@ if st.button(
 
     st.divider()
 
-    # ------------------------------------------
     # FINANCIAL STATEMENTS SIDE BY SIDE
-    # ------------------------------------------
 
     st.markdown("# Financial Statements")
 
@@ -1098,9 +1077,7 @@ if st.button(
 
     st.divider()
 
-    # ------------------------------------------
     # VALIDATION
-    # ------------------------------------------
 
     st.markdown("# Balance Sheet Validation")
 
@@ -1110,9 +1087,7 @@ if st.button(
 
     st.write(validation)
 
-    # ------------------------------------------
     # SOURCE
-    # ------------------------------------------
 
     st.divider()
 
