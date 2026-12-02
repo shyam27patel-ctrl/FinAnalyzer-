@@ -12,8 +12,7 @@ from sec_data import (
 
 from financial_analysis import (
     build_balance_sheet,
-    build_income_statement,
-    validate_balance_sheet
+    build_income_statement
 )
 
 from historical_performance import (
@@ -300,6 +299,37 @@ div[data-testid="stChatInput"] textarea::placeholder,
 
 div[data-testid="stChatInput"] button {
     color: #071d30 !important;
+}
+
+
+/* FINANCIAL RATIO CARDS */
+
+.ratio-card {
+    background-color: #102f4b;
+    border: 1px solid #426482;
+    border-radius: 12px;
+    padding: 18px;
+    min-height: 145px;
+    margin-bottom: 12px;
+}
+
+.ratio-name {
+    color: #b9d5e9;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.ratio-value {
+    color: #70c5f5;
+    font-size: 28px;
+    font-weight: 800;
+    margin-bottom: 12px;
+}
+
+.ratio-formula {
+    color: #d5e2ed;
+    font-size: 12px;
 }
 
 </style>
@@ -1162,19 +1192,20 @@ def display_ratios(balance_sheet, income_statement):
     )
 
     categories = [
-        "Liquidity",
-        "Profitability",
-        "Efficiency",
-        "Solvency"
+        ("Liquidity", "Ability to meet short-term obligations"),
+        ("Profitability", "Ability to generate profit"),
+        ("Efficiency", "How effectively assets are used"),
+        ("Solvency", "Ability to meet long-term obligations")
     ]
 
-    for category in categories:
-
-        st.markdown(f"#### {category}")
+    for category, description in categories:
 
         category_data = ratios[
             ratios["Category"] == category
         ]
+
+        st.markdown(f"### {category}")
+        st.caption(description)
 
         columns = st.columns(3)
 
@@ -1182,27 +1213,37 @@ def display_ratios(balance_sheet, income_statement):
             category_data.iterrows()
         ):
 
+            value = ratio["Value"]
+
+            if pd.isna(value):
+                display_value = "N/A"
+
+            elif ratio["Format"] == "%":
+                display_value = f"{value * 100:.2f}%"
+
+            else:
+                display_value = f"{value:.2f}x"
+
             with columns[index % 3]:
 
-                value = ratio["Value"]
-
-                if pd.isna(value):
-                    display_value = "Unavailable"
-
-                elif ratio["Format"] == "%":
-                    display_value = f"{value * 100:.2f}%"
-
-                else:
-                    display_value = f"{value:.2f}x"
-
-                st.metric(
-                    label=ratio["Ratio"],
-                    value=display_value
+                st.markdown(
+                    f"""
+                    <div class="ratio-card">
+                        <div class="ratio-name">
+                            {ratio["Ratio"]}
+                        </div>
+                        <div class="ratio-value">
+                            {display_value}
+                        </div>
+                        <div class="ratio-formula">
+                            {ratio["Formula"]}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True
                 )
 
-                st.caption(
-                    f"Formula: {ratio['Formula']}"
-                )
+        st.markdown("")
 
 
 # ==================================================
@@ -1684,7 +1725,7 @@ st.success("Financial dashboard generated successfully.")
 
 
 # ==================================================
-# COMPANY OVERVIEW - PROFESSIONAL VERSION
+# COMPANY OVERVIEW
 # ==================================================
 
 st.markdown(
@@ -1707,9 +1748,6 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-# Retrieve headline financial figures using the existing
-# financial statement data and existing extraction function.
-
 revenue = get_fact_value(
     income_statement,
     [
@@ -1726,22 +1764,14 @@ revenue = get_fact_value(
 
 net_income = get_fact_value(
     income_statement,
-    [
-        "NetIncomeLoss"
-    ],
-    [
-        "Net Income"
-    ]
+    ["NetIncomeLoss"],
+    ["Net Income"]
 )
 
 total_assets = get_fact_value(
     balance_sheet,
-    [
-        "Assets"
-    ],
-    [
-        "Total Assets"
-    ]
+    ["Assets"],
+    ["Total Assets"]
 )
 
 
@@ -1761,33 +1791,26 @@ def format_overview_amount(value):
     return f"${value / 1_000_000_000:,.2f}bn"
 
 
-# Display the three main financial metrics.
-
 metric1, metric2, metric3 = st.columns(3)
 
 with metric1:
-
     st.metric(
         label="Annual Revenue",
         value=format_overview_amount(revenue)
     )
 
 with metric2:
-
     st.metric(
         label="Net Income",
         value=format_overview_amount(net_income)
     )
 
 with metric3:
-
     st.metric(
         label="Total Assets",
         value=format_overview_amount(total_assets)
     )
 
-
-# Reporting information
 
 report_date = filing.get("report_date", "N/A")
 filing_date = filing.get("filing_date", "N/A")
@@ -1909,29 +1932,6 @@ with sherlock_tab:
         filing,
         balance_sheet,
         income_statement
-    )
-
-
-# ==================================================
-# BALANCE SHEET VALIDATION
-# ==================================================
-
-st.divider()
-
-st.markdown("# Balance Sheet Validation")
-
-try:
-
-    validation = validate_balance_sheet(
-        balance_sheet
-    )
-
-    st.write(validation)
-
-except Exception as error:
-
-    st.warning(
-        f"Unable to validate balance sheet: {error}"
     )
 
 
