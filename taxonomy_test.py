@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import re
@@ -650,7 +649,7 @@ if not st.session_state.show_dashboard:
         <div class="feature-card">
             <h3>▥ Financial Ratios</h3>
             <p>
-                Calculate 12 key financial ratios across
+                Calculate 11 key financial ratios across
                 liquidity, profitability, efficiency and solvency.
             </p>
         </div>
@@ -1010,33 +1009,6 @@ def calculate_ratios(balance_sheet, income_statement):
         ["Cash and Cash Equivalents"]
     )
 
-    marketable_securities = get_fact_value(
-        balance_sheet,
-        [
-            "MarketableSecuritiesCurrent",
-            "ShortTermInvestments",
-            "ShortTermInvestmentsCurrent",
-            "AvailableForSaleSecuritiesCurrent"
-        ],
-        [
-            "Current Marketable Securities",
-            "Short-Term Investments",
-            "Marketable Securities, Current"
-        ]
-    )
-
-    receivables = get_fact_value(
-        balance_sheet,
-        [
-            "AccountsReceivableNetCurrent",
-            "AccountsNotesAndLoansReceivableNetCurrent"
-        ],
-        [
-            "Accounts Receivable",
-            "Accounts Receivable, Net, Current"
-        ]
-    )
-
     total_assets = get_fact_value(
         balance_sheet,
         ["Assets"],
@@ -1124,24 +1096,6 @@ def calculate_ratios(balance_sheet, income_statement):
     ):
         gross_profit = revenue - cost_of_revenue
 
-    quick_assets = None
-
-    if (
-        cash is not None
-        and marketable_securities is not None
-        and receivables is not None
-    ):
-        quick_assets = (
-            cash
-            + marketable_securities
-            + receivables
-        )
-
-    cash_assets = None
-
-    if cash is not None and marketable_securities is not None:
-        cash_assets = cash + marketable_securities
-
     ratios = [
         {
             "Category": "Liquidity",
@@ -1152,17 +1106,10 @@ def calculate_ratios(balance_sheet, income_statement):
         },
         {
             "Category": "Liquidity",
-            "Ratio": "Quick Ratio",
-            "Value": safe_divide(quick_assets, current_liabilities),
-            "Format": "x",
-            "Formula": "(Cash + Securities + Receivables) ÷ Current Liabilities"
-        },
-        {
-            "Category": "Liquidity",
             "Ratio": "Cash Ratio",
-            "Value": safe_divide(cash_assets, current_liabilities),
+            "Value": safe_divide(cash, current_liabilities),
             "Format": "x",
-            "Formula": "(Cash + Current Securities) ÷ Current Liabilities"
+            "Formula": "Cash and Cash Equivalents ÷ Current Liabilities"
         },
         {
             "Category": "Profitability",
@@ -1457,6 +1404,8 @@ IMPORTANT DATA RULES
 - If the user asks about another company, explain that this
   dashboard currently contains data for the selected company.
 - If the supplied data does not support an answer, say so.
+- The cash ratio is calculated as cash and cash equivalents
+  divided by current liabilities.
 
 FINANCIAL ADVICE
 
@@ -1733,8 +1682,6 @@ def display_headline_metrics(metrics):
             metrics.get("equity_source", "Unavailable")
         )
 
-    # STANDARDISED ASSETS BREAKDOWN
-
     st.divider()
 
     st.markdown("### Standardised Balance Sheet Breakdown")
@@ -1784,8 +1731,6 @@ def display_headline_metrics(metrics):
             metrics.get("noncurrent_liabilities_source", "Unavailable")
         )
 
-    # EQUITY BREAKDOWN
-
     st.markdown("#### Equity Breakdown")
 
     equity_components = metrics.get(
@@ -1797,25 +1742,28 @@ def display_headline_metrics(metrics):
 
         equity_display = pd.DataFrame(equity_components)
 
-        equity_display["Value"] = equity_display["value"].apply(
-            format_overview_amount
-        )
+        if "value" in equity_display.columns:
+            equity_display["Reported Value"] = (
+                equity_display["value"].apply(format_overview_amount)
+            )
 
         equity_display = equity_display.rename(
             columns={
                 "label": "Equity Component",
-                "Value": "Reported Value",
-                "source": "Source"
+                "tag": "XBRL Tag"
             }
         )
 
-        equity_display = equity_display[
-            [
+        columns_to_show = [
+            column for column in [
                 "Equity Component",
                 "Reported Value",
-                "Source"
+                "XBRL Tag"
             ]
+            if column in equity_display.columns
         ]
+
+        equity_display = equity_display[columns_to_show]
 
         st.dataframe(
             equity_display,
@@ -1836,8 +1784,6 @@ def display_headline_metrics(metrics):
         "some categories can overlap or other components may not "
         "be separately reported."
     )
-
-    # ACCOUNTING EQUATION CHECK
 
     st.markdown("#### Accounting equation check")
 
@@ -2052,7 +1998,7 @@ with ratio_tab:
     st.markdown("# Financial Ratios")
 
     st.caption(
-        "12 key financial ratios calculated from extracted SEC "
+        "11 key financial ratios calculated from extracted SEC "
         "financial statement figures. Closing balance sheet "
         "figures are used rather than averages."
     )
