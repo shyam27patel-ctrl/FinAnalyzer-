@@ -198,7 +198,10 @@ div[data-testid="stDataFrame"] {
     color: white;
 }
 
-/* SHERLOCK CHAT: ALL RESPONSE TEXT WHITE */
+
+/* ==================================================
+   SHERLOCK CHAT RESPONSES
+   ================================================== */
 
 div[data-testid="stChatMessage"] * {
     color: #ffffff !important;
@@ -223,14 +226,36 @@ div[data-testid="stChatMessage"] {
     padding: 12px;
 }
 
-/* CHAT INPUT */
 
-div[data-testid="stChatInput"] textarea {
-    color: #ffffff !important;
-}
+/* ==================================================
+   CHAT INPUT - DARK NAVY TEXT
+   ================================================== */
 
 div[data-testid="stChatInput"] {
-    border-color: #70c5f5;
+    background-color: #dceaf5 !important;
+    border: 1px solid #70c5f5 !important;
+    border-radius: 10px !important;
+}
+
+div[data-testid="stChatInput"] textarea,
+div[data-testid="stChatInput"] textarea:focus,
+div[data-testid="stChatInput"] textarea:hover,
+[data-testid="stChatInput"] textarea {
+    color: #071d30 !important;
+    -webkit-text-fill-color: #071d30 !important;
+    caret-color: #071d30 !important;
+    background-color: #dceaf5 !important;
+}
+
+div[data-testid="stChatInput"] textarea::placeholder,
+[data-testid="stChatInput"] textarea::placeholder {
+    color: #52697d !important;
+    -webkit-text-fill-color: #52697d !important;
+    opacity: 1 !important;
+}
+
+div[data-testid="stChatInput"] button {
+    color: #071d30 !important;
 }
 
 </style>
