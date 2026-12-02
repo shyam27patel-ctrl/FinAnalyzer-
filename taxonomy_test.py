@@ -26,7 +26,6 @@ st.set_page_config(
     layout="wide"
 )
 
-# Navigation state
 if "show_dashboard" not in st.session_state:
     st.session_state.show_dashboard = False
 
@@ -110,7 +109,10 @@ companies_df["title"] = companies_df["title"].astype(str)
 
 if not st.session_state.show_dashboard:
 
-    # Top branding
+    # ----------------------------------------------
+    # BRANDING
+    # ----------------------------------------------
+
     st.markdown(
         """
         <div style="
@@ -118,9 +120,13 @@ if not st.session_state.show_dashboard:
             border-bottom: 1px solid #444444;
             margin-bottom: 35px;
         ">
-            <span style="font-size: 30px; font-weight: 700;">
+            <span style="
+                font-size: 30px;
+                font-weight: 700;
+            ">
                 📊 FinAnalyzer
             </span>
+
             <span style="
                 float: right;
                 font-size: 14px;
@@ -134,7 +140,10 @@ if not st.session_state.show_dashboard:
         unsafe_allow_html=True
     )
 
-    # Main hero section
+    # ----------------------------------------------
+    # MAIN HERO BANNER
+    # ----------------------------------------------
+
     st.markdown(
         """
         <div style="
@@ -143,6 +152,7 @@ if not st.session_state.show_dashboard:
             border-radius: 14px;
             margin-bottom: 30px;
         ">
+
             <div style="
                 color: #80C7FF;
                 font-size: 14px;
@@ -174,12 +184,16 @@ if not st.session_state.show_dashboard:
                 key financial ratios using information from official
                 SEC filings.
             </div>
+
         </div>
         """,
         unsafe_allow_html=True
     )
 
-    # Company search
+    # ----------------------------------------------
+    # COMPANY SEARCH
+    # ----------------------------------------------
+
     st.markdown("## Start analysing a company")
 
     st.caption(
@@ -259,7 +273,10 @@ if not st.session_state.show_dashboard:
 
     st.divider()
 
-    # Features
+    # ----------------------------------------------
+    # FEATURES
+    # ----------------------------------------------
+
     st.markdown("## What you can analyse")
 
     feature1, feature2, feature3 = st.columns(3)
