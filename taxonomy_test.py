@@ -1196,12 +1196,12 @@ if generate_dashboard:
 
     st.divider()
 
-    # FINANCIAL RATIOS
+    # 1. FINANCIAL RATIOS
 
-    st.markdown("# Financial Ratios")
+    st.markdown("# 1. Financial Ratios")
 
     st.caption(
-        "Calculated from extracted SEC financial statement figures. "
+        "12 key financial ratios calculated from extracted SEC financial statement figures. "
         "Closing balance sheet figures are used rather than averages."
     )
 
@@ -1212,27 +1212,31 @@ if generate_dashboard:
 
     st.divider()
 
-    # FINANCIAL STATEMENTS SIDE BY SIDE
+    # 2. BALANCE SHEET
 
-    st.markdown("# Financial Statements")
+    st.markdown("# 2. Balance Sheet")
 
-    balance_column, income_column = st.columns(2)
+    st.caption(
+        "A breakdown of the company's assets, liabilities and shareholders' equity."
+    )
 
-    with balance_column:
+    display_balance_sheet(
+        balance_sheet
+    )
 
-        st.markdown("### Balance Sheet")
+    st.divider()
 
-        display_balance_sheet(
-            balance_sheet
-        )
+    # 3. INCOME STATEMENT
 
-    with income_column:
+    st.markdown("# 3. Income Statement")
 
-        st.markdown("### Income Statement")
+    st.caption(
+        "A breakdown of the company's revenue, expenses and profitability."
+    )
 
-        display_income_statement(
-            income_statement
-        )
+    display_income_statement(
+        income_statement
+    )
 
     st.divider()
 
