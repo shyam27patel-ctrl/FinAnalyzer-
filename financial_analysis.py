@@ -1,6 +1,7 @@
 
 import pandas as pd
 
+from datetime import date
 from xbrl_taxonomy import get_usable_balance_sheet_tags
 
 
@@ -20,18 +21,14 @@ INCOME_STATEMENT_TAGS = {
         "CostOfGoodsAndServicesSold",
         "CostOfGoodsSold",
     ],
-    "Gross Profit": [
-        "GrossProfit",
-    ],
+    "Gross Profit": ["GrossProfit"],
     "Research and Development": [
         "ResearchAndDevelopmentExpense",
     ],
     "Selling, General and Administrative": [
         "SellingGeneralAndAdministrativeExpense",
     ],
-    "Operating Income": [
-        "OperatingIncomeLoss",
-    ],
+    "Operating Income": ["OperatingIncomeLoss"],
     "Interest Expense": [
         "InterestExpenseNonOperating",
         "InterestAndDebtExpense",
@@ -45,19 +42,10 @@ INCOME_STATEMENT_TAGS = {
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxes",
     ],
-    "Income Tax Expense": [
-        "IncomeTaxExpenseBenefit",
-    ],
-    "Net Income": [
-        "NetIncomeLoss",
-        "ProfitLoss",
-    ],
-    "Earnings Per Share - Basic": [
-        "EarningsPerShareBasic",
-    ],
-    "Earnings Per Share - Diluted": [
-        "EarningsPerShareDiluted",
-    ],
+    "Income Tax Expense": ["IncomeTaxExpenseBenefit"],
+    "Net Income": ["NetIncomeLoss", "ProfitLoss"],
+    "Earnings Per Share - Basic": ["EarningsPerShareBasic"],
+    "Earnings Per Share - Diluted": ["EarningsPerShareDiluted"],
 }
 
 
@@ -92,7 +80,6 @@ DISPLAY_LABELS = {
 # ==================================================
 
 def get_us_gaap_facts(company_facts):
-
     return company_facts.get("facts", {}).get("us-gaap", {})
 
 
@@ -102,7 +89,6 @@ def find_financial_fact(
     candidate_tags,
     statement_type
 ):
-
     gaap_facts = get_us_gaap_facts(company_facts)
 
     report_date = filing["report_date"]
@@ -144,8 +130,6 @@ def find_financial_fact(
                     if not start_date:
                         continue
 
-                    from datetime import date
-
                     start = date.fromisoformat(start_date)
                     end = date.fromisoformat(report_date)
 
@@ -157,8 +141,6 @@ def find_financial_fact(
             if matching_records:
 
                 if statement_type == "duration":
-
-                    from datetime import date
 
                     matching_records.sort(
                         key=lambda x: abs(
@@ -195,13 +177,11 @@ def build_balance_sheet(company_facts, filing):
 
     rows = []
 
-    # This function returns a DataFrame, not a list.
     usable_tags = get_usable_balance_sheet_tags()
 
     for _, taxonomy_row in usable_tags.iterrows():
 
         tag = taxonomy_row["Tag"]
-
         category = taxonomy_row["Category"]
 
         result = find_financial_fact(
@@ -229,17 +209,16 @@ def build_balance_sheet(company_facts, filing):
             "Unit": result["unit"]
         })
 
-    if not rows:
+    columns = [
+        "Category",
+        "Financial Statement Item",
+        "Value",
+        "XBRL Tag",
+        "Unit"
+    ]
 
-        return pd.DataFrame(
-            columns=[
-                "Category",
-                "Financial Statement Item",
-                "Value",
-                "XBRL Tag",
-                "Unit"
-            ]
-        )
+    if not rows:
+        return pd.DataFrame(columns=columns)
 
     balance_sheet = pd.DataFrame(rows)
 
@@ -291,7 +270,6 @@ def build_income_statement(company_facts, filing):
 def validate_balance_sheet(balance_sheet):
 
     tolerance = 1_000_000
-
     results = []
 
     def get_value(tag):
@@ -305,15 +283,22 @@ def validate_balance_sheet(balance_sheet):
 
         return float(rows.iloc[0]["Value"])
 
-    def add_check(name, calculation, actual, expected):
+    def add_check(
+        name,
+        calculation,
+        actual,
+        expected,
+        status=None
+    ):
 
         difference = actual - expected
 
-        status = (
-            "PASS"
-            if abs(difference) <= tolerance
-            else "CHECK"
-        )
+        if status is None:
+            status = (
+                "PASS"
+                if abs(difference) <= tolerance
+                else "CHECK"
+            )
 
         results.append({
             "Accounting Check": name,
@@ -332,71 +317,145 @@ def validate_balance_sheet(balance_sheet):
         })
 
     # ------------------------------------------
-    # ASSETS AND LIABILITIES
+    # GET REPORTED TOTALS
     # ------------------------------------------
 
-    def validate_total(
-        name,
-        total_tag,
-        current_tag,
-        noncurrent_tag
-    ):
+    total_assets = get_value("Assets")
+    current_assets = get_value("AssetsCurrent")
+    noncurrent_assets = get_value("AssetsNoncurrent")
 
-        total = get_value(total_tag)
-        current = get_value(current_tag)
-        noncurrent = get_value(noncurrent_tag)
+    total_liabilities = get_value("Liabilities")
+    current_liabilities = get_value("LiabilitiesCurrent")
+    noncurrent_liabilities = get_value("LiabilitiesNoncurrent")
 
-        if total is None or current is None:
+    equity = get_value("StockholdersEquity")
 
-            unavailable(name)
-            return
+    liabilities_equity = get_value(
+        "LiabilitiesAndStockholdersEquity"
+    )
 
-        if noncurrent is not None:
+    # ------------------------------------------
+    # ASSETS
+    # ------------------------------------------
+
+    if total_assets is not None and current_assets is not None:
+
+        if noncurrent_assets is not None:
 
             add_check(
-                name,
+                "Total Assets",
                 "Current + Noncurrent = Total",
-                current + noncurrent,
-                total
+                current_assets + noncurrent_assets,
+                total_assets
             )
 
         else:
 
-            implied_noncurrent = total - current
+            inferred = total_assets - current_assets
 
             results.append({
-                "Accounting Check": name,
+                "Accounting Check": "Total Assets",
                 "Calculation": (
-                    f"Current: ${current / 1e9:,.3f}bn + "
-                    f"Implied Noncurrent: "
-                    f"${implied_noncurrent / 1e9:,.3f}bn = "
-                    f"Total: ${total / 1e9:,.3f}bn"
+                    f"Reported current assets: "
+                    f"${current_assets / 1e9:,.3f}bn + "
+                    f"Inferred noncurrent assets: "
+                    f"${inferred / 1e9:,.3f}bn"
                 ),
                 "Difference": 0,
                 "Status": "INFERRED"
             })
 
-    validate_total(
-        "Total Assets",
-        "Assets",
-        "AssetsCurrent",
-        "AssetsNoncurrent"
-    )
+    else:
+        unavailable("Total Assets")
 
-    validate_total(
-        "Total Liabilities",
-        "Liabilities",
-        "LiabilitiesCurrent",
-        "LiabilitiesNoncurrent"
-    )
+    # ------------------------------------------
+    # INFER TOTAL LIABILITIES IF NECESSARY
+    # ------------------------------------------
+
+    liabilities_inferred = False
+
+    if (
+        total_liabilities is None
+        and total_assets is not None
+        and equity is not None
+    ):
+
+        total_liabilities = total_assets - equity
+        liabilities_inferred = True
+
+    # ------------------------------------------
+    # NONCURRENT LIABILITIES
+    # ------------------------------------------
+
+    noncurrent_inferred = False
+
+    if (
+        noncurrent_liabilities is None
+        and total_liabilities is not None
+        and current_liabilities is not None
+    ):
+
+        noncurrent_liabilities = (
+            total_liabilities - current_liabilities
+        )
+
+        noncurrent_inferred = True
+
+    # ------------------------------------------
+    # TOTAL LIABILITIES CHECK
+    # ------------------------------------------
+
+    if (
+        total_liabilities is not None
+        and current_liabilities is not None
+    ):
+
+        if liabilities_inferred:
+
+            results.append({
+                "Accounting Check": "Total Liabilities",
+                "Calculation": (
+                    "Total assets - Shareholders' equity = "
+                    f"${total_liabilities / 1e9:,.3f}bn "
+                    "(inferred)"
+                ),
+                "Difference": 0,
+                "Status": "INFERRED"
+            })
+
+        elif noncurrent_liabilities is not None:
+
+            add_check(
+                "Total Liabilities",
+                "Current + Noncurrent = Total",
+                current_liabilities + noncurrent_liabilities,
+                total_liabilities
+            )
+
+        else:
+
+            inferred = (
+                total_liabilities - current_liabilities
+            )
+
+            results.append({
+                "Accounting Check": "Total Liabilities",
+                "Calculation": (
+                    f"Reported current liabilities: "
+                    f"${current_liabilities / 1e9:,.3f}bn + "
+                    f"Inferred noncurrent liabilities: "
+                    f"${inferred / 1e9:,.3f}bn"
+                ),
+                "Difference": 0,
+                "Status": "INFERRED"
+            })
+
+    else:
+        unavailable("Total Liabilities")
 
     # ------------------------------------------
     # ACCOUNTING EQUATION
     # ------------------------------------------
-
-    total_liabilities = get_value("Liabilities")
-    equity = get_value("StockholdersEquity")
-    total_assets = get_value("Assets")
 
     if (
         total_liabilities is not None
@@ -406,22 +465,22 @@ def validate_balance_sheet(balance_sheet):
 
         add_check(
             "Accounting Equation",
-            "Total Liabilities + Shareholders' Equity",
+            "Total Liabilities + Shareholders' Equity = Total Assets",
             total_liabilities + equity,
-            total_assets
+            total_assets,
+            status=(
+                "INFERRED"
+                if liabilities_inferred
+                else None
+            )
         )
 
     else:
-
         unavailable("Accounting Equation")
 
     # ------------------------------------------
     # LIABILITIES AND EQUITY
     # ------------------------------------------
-
-    liabilities_equity = get_value(
-        "LiabilitiesAndStockholdersEquity"
-    )
 
     if (
         liabilities_equity is not None
@@ -436,7 +495,6 @@ def validate_balance_sheet(balance_sheet):
         )
 
     else:
-
         unavailable("Liabilities and Equity")
 
     return pd.DataFrame(results)
