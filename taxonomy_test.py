@@ -177,6 +177,56 @@ div[data-testid="stTextInput"] input {
     border-radius: 10px;
 }
 
+/* COMPANY DROPDOWN: DARK TEXT */
+
+div[data-testid="stSelectbox"] [data-baseweb="select"] {
+    background-color: #dceaf5 !important;
+}
+
+div[data-testid="stSelectbox"] [data-baseweb="select"] * {
+    color: #071d30 !important;
+    -webkit-text-fill-color: #071d30 !important;
+}
+
+div[data-testid="stSelectbox"] [data-baseweb="select"] svg {
+    fill: #071d30 !important;
+}
+
+div[data-baseweb="popover"] [data-baseweb="menu"] {
+    background-color: #dceaf5 !important;
+}
+
+div[data-baseweb="popover"] [role="option"] {
+    color: #071d30 !important;
+    background-color: #dceaf5 !important;
+}
+
+div[data-baseweb="popover"] [role="option"] * {
+    color: #071d30 !important;
+}
+
+div[data-baseweb="popover"] [role="option"]:hover {
+    background-color: #b9d5e9 !important;
+}
+
+/* SUCCESS MESSAGES: DARK TEXT */
+
+div[data-testid="stAlert"][kind="success"] {
+    background-color: #dceaf5 !important;
+    border: 1px solid #70c5f5 !important;
+}
+
+div[data-testid="stAlert"][kind="success"] * {
+    color: #071d30 !important;
+    -webkit-text-fill-color: #071d30 !important;
+}
+
+div[data-testid="stAlert"][kind="success"] svg {
+    fill: #071d30 !important;
+}
+
+/* METRIC CARDS */
+
 div[data-testid="stMetric"] {
     background-color: #102f4b;
     border: 1px solid #426482;
