@@ -141,7 +141,7 @@ def find_financial_fact(
         return None
 
     try:
-        report_date_obj = date.fromisoformat(report_date)
+        date.fromisoformat(report_date)
     except (ValueError, TypeError):
         return None
 
@@ -197,17 +197,20 @@ def find_financial_fact(
 
             if statement_type == "duration":
 
+                # Prefer the duration closest to one year.
+                # If tied, prefer the most recently filed record.
                 matching_records.sort(
-                    key=lambda record: (
-                        abs(
-                            (
-                                date.fromisoformat(record["end"])
-                                - date.fromisoformat(record["start"])
-                            ).days - 365
-                        ),
-                        record.get("filed", "")
-                    ),
-                    reverse=False
+                    key=lambda record: record.get("filed", ""),
+                    reverse=True
+                )
+
+                matching_records.sort(
+                    key=lambda record: abs(
+                        (
+                            date.fromisoformat(record["end"])
+                            - date.fromisoformat(record["start"])
+                        ).days - 365
+                    )
                 )
 
             else:
@@ -231,7 +234,7 @@ def find_financial_fact(
 
 
 # ==================================================
-# BALANCE SHEET CLASSIFICATION
+# ACCOUNT TEXT NORMALISATION
 # ==================================================
 
 def normalise_account_text(value):
@@ -243,6 +246,43 @@ def normalise_account_text(value):
     )
 
 
+# ==================================================
+# FILTER OUT SUPPORTING DISCLOSURES
+# ==================================================
+
+def is_supporting_disclosure(tag, label=None):
+
+    """
+    Excludes obvious supporting disclosure facts that should not
+    be presented as separate balance sheet accounts.
+
+    This helps prevent double counting of gross and net balances.
+    """
+
+    tag_text = normalise_account_text(tag)
+    label_text = normalise_account_text(label or "")
+
+    combined = tag_text + label_text
+
+    disclosure_markers = [
+        "beginningbalance",
+        "endingbalance",
+        "beforeaccumulated",
+        "accumulateddepreciation",
+        "accumulatedamortization",
+        "accumulatedamortisation",
+    ]
+
+    return any(
+        marker in combined
+        for marker in disclosure_markers
+    )
+
+
+# ==================================================
+# BALANCE SHEET CLASSIFICATION
+# ==================================================
+
 def classify_balance_sheet_tag(tag, category, label=None):
 
     tag_text = normalise_account_text(tag)
@@ -250,7 +290,7 @@ def classify_balance_sheet_tag(tag, category, label=None):
 
     combined = tag_text + " " + label_text
 
-    # Reported totals must never be classified as ordinary accounts.
+    # Reported totals must never be ordinary accounts.
     if tag in TOTAL_TAGS:
         return "Reported Total"
 
@@ -263,16 +303,16 @@ def classify_balance_sheet_tag(tag, category, label=None):
         if "cash" in combined:
             return "Cash and Cash Equivalents"
 
-        if "marketablesecurit" in combined:
-            return "Short-Term Investments"
-
-        if "shortterminvestment" in combined:
+        if (
+            "marketablesecurit" in combined
+            or "shortterminvestment" in combined
+        ):
             return "Short-Term Investments"
 
         if "receivable" in combined:
             return "Receivables"
 
-        if "inventory" in combined or "inventories" in combined:
+        if "inventory" in combined:
             return "Inventory"
 
         if "prepaid" in combined:
@@ -281,7 +321,10 @@ def classify_balance_sheet_tag(tag, category, label=None):
         if "contractasset" in combined:
             return "Contract Assets"
 
-        if "taxasset" in combined or "incometaxreceivable" in combined:
+        if (
+            "taxasset" in combined
+            or "incometaxreceivable" in combined
+        ):
             return "Current Tax Assets"
 
         if "derivativeasset" in combined:
@@ -295,35 +338,49 @@ def classify_balance_sheet_tag(tag, category, label=None):
 
     if category in ["Noncurrent Assets", "Non-Current Assets"]:
 
-        if "goodwill" in combined:
-            return "Goodwill"
-
-        if "propertyplantandequipment" in combined or "fixedasset" in combined:
-            return "Property, Plant and Equipment"
-
-        if "accumulateddepreciation" in combined:
-            return "Accumulated Depreciation"
-
+        # Check intangible assets BEFORE goodwill.
+        # Some intangible asset labels contain the words
+        # "excluding goodwill".
         if "intangible" in combined:
             return "Intangible Assets"
 
-        if "operatingleaserightofuse" in combined:
+        if (
+            tag_text == "goodwill"
+            or label_text == "goodwill"
+        ):
+            return "Goodwill"
+
+        if (
+            "deferredtaxasset" in combined
+            or (
+                "deferred" in combined
+                and "tax" in combined
+                and "asset" in combined
+            )
+        ):
+            return "Deferred Tax Assets"
+
+        if (
+            "propertyplantandequipment" in combined
+            or "fixedasset" in combined
+        ):
+            return "Property, Plant and Equipment"
+
+        if (
+            "operatingleaserightofuse" in combined
+            or "financeleaserightofuse" in combined
+            or ("lease" in combined and "asset" in combined)
+        ):
             return "Lease Assets"
 
-        if "financeleaserightofuse" in combined:
-            return "Lease Assets"
-
-        if "lease" in combined and "asset" in combined:
-            return "Lease Assets"
-
-        if "investment" in combined or "marketablesecurit" in combined:
+        if (
+            "investment" in combined
+            or "marketablesecurit" in combined
+        ):
             return "Long-Term Investments"
 
         if "equitymethod" in combined:
             return "Equity Method Investments"
-
-        if "deferredtaxasset" in combined:
-            return "Deferred Tax Assets"
 
         if "receivable" in combined:
             return "Long-Term Receivables"
@@ -348,25 +405,22 @@ def classify_balance_sheet_tag(tag, category, label=None):
         if "accountspayable" in combined:
             return "Accounts Payable"
 
-        if "shorttermdebt" in combined:
-            return "Short-Term Debt"
-
-        if "currentportionoflongtermdebt" in combined:
-            return "Short-Term Debt"
-
-        if "commercialpaper" in combined:
-            return "Short-Term Debt"
-
-        if "borrow" in combined or "debt" in combined:
+        if (
+            "shorttermdebt" in combined
+            or "currentportionoflongtermdebt" in combined
+            or "commercialpaper" in combined
+            or "borrow" in combined
+            or "debt" in combined
+        ):
             return "Short-Term Debt"
 
         if "leaseliabilit" in combined:
             return "Current Lease Liabilities"
 
-        if "incometaxpayable" in combined:
-            return "Current Tax Liabilities"
-
-        if "taxpayable" in combined:
+        if (
+            "incometaxpayable" in combined
+            or "taxpayable" in combined
+        ):
             return "Current Tax Liabilities"
 
         if "accrued" in combined:
@@ -419,7 +473,10 @@ def classify_balance_sheet_tag(tag, category, label=None):
         if "derivativeliabilit" in combined:
             return "Derivative Liabilities"
 
-        if "contingenc" in combined or "environmentalliabilit" in combined:
+        if (
+            "contingenc" in combined
+            or "environmentalliabilit" in combined
+        ):
             return "Other Long-Term Obligations"
 
         return "Other Noncurrent Liabilities"
@@ -448,7 +505,10 @@ def classify_balance_sheet_tag(tag, category, label=None):
         if "accumulatedothercomprehensiveincome" in combined:
             return "Accumulated Other Comprehensive Income"
 
-        if "noncontrollinginterest" in combined or "minorityinterest" in combined:
+        if (
+            "noncontrollinginterest" in combined
+            or "minorityinterest" in combined
+        ):
             return "Noncontrolling Interests"
 
         if "partner" in combined or "member" in combined:
@@ -467,18 +527,20 @@ def build_balance_sheet(company_facts, filing):
 
     usable_tags = get_usable_balance_sheet_tags()
 
-    rows = []
+    columns = [
+        "Category",
+        "Financial Statement Item",
+        "Value",
+        "XBRL Tag",
+        "Unit",
+        "Classification",
+        "Source"
+    ]
 
     if usable_tags is None or usable_tags.empty:
-        return pd.DataFrame(columns=[
-            "Category",
-            "Financial Statement Item",
-            "Value",
-            "XBRL Tag",
-            "Unit",
-            "Classification",
-            "Source"
-        ])
+        return pd.DataFrame(columns=columns)
+
+    rows = []
 
     for _, taxonomy_row in usable_tags.iterrows():
 
@@ -486,16 +548,6 @@ def build_balance_sheet(company_facts, filing):
         category = taxonomy_row.get("Category")
 
         if not isinstance(tag, str) or not tag:
-            continue
-
-        result = find_financial_fact(
-            company_facts,
-            filing,
-            [tag],
-            "instant"
-        )
-
-        if result is None:
             continue
 
         taxonomy_label = taxonomy_row.get("Label")
@@ -507,6 +559,20 @@ def build_balance_sheet(company_facts, filing):
             tag,
             taxonomy_label
         )
+
+        # Exclude supporting note disclosures before fact extraction.
+        if is_supporting_disclosure(tag, label):
+            continue
+
+        result = find_financial_fact(
+            company_facts,
+            filing,
+            [tag],
+            "instant"
+        )
+
+        if result is None:
+            continue
 
         if tag in TOTAL_TAGS:
 
@@ -532,16 +598,6 @@ def build_balance_sheet(company_facts, filing):
             "Classification": classification,
             "Source": "Reported"
         })
-
-    columns = [
-        "Category",
-        "Financial Statement Item",
-        "Value",
-        "XBRL Tag",
-        "Unit",
-        "Classification",
-        "Source"
-    ]
 
     if not rows:
         return pd.DataFrame(columns=columns)
