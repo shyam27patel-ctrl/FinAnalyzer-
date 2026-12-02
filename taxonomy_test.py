@@ -16,6 +16,10 @@ from financial_analysis import (
     validate_balance_sheet
 )
 
+from historical_performance import (
+    display_historical_performance
+)
+
 
 # ==================================================
 # PAGE SETTINGS
@@ -33,7 +37,8 @@ for key, default in {
     "generate_dashboard": False,
     "balance_sheet": None,
     "income_statement": None,
-    "filing": None
+    "filing": None,
+    "company_facts": None
 }.items():
 
     if key not in st.session_state:
@@ -463,6 +468,7 @@ if not st.session_state.show_dashboard:
             st.session_state.balance_sheet = None
             st.session_state.income_statement = None
             st.session_state.filing = None
+            st.session_state.company_facts = None
 
             st.rerun()
 
@@ -562,6 +568,7 @@ with header_col2:
         st.session_state.balance_sheet = None
         st.session_state.income_statement = None
         st.session_state.filing = None
+        st.session_state.company_facts = None
 
         st.rerun()
 
@@ -1471,8 +1478,6 @@ def display_sherlock_chat(
             ):
                 selected_question = suggestion
 
-    # Display previous conversation
-
     for message in st.session_state[history_key]:
 
         avatar = (
@@ -1486,8 +1491,6 @@ def display_sherlock_chat(
             avatar=avatar
         ):
             st.markdown(message["content"])
-
-    # Chat input
 
     question = st.chat_input(
         f"Ask Sherlock about {ticker} or accounting..."
@@ -1601,6 +1604,7 @@ if generate_dashboard:
             )
 
             st.session_state.filing = filing
+            st.session_state.company_facts = company_facts
             st.session_state.balance_sheet = balance_sheet
             st.session_state.income_statement = income_statement
 
@@ -1613,16 +1617,20 @@ if generate_dashboard:
             st.stop()
 
 
-# Retrieve saved dashboard information
+# ==================================================
+# RETRIEVE SAVED DASHBOARD INFORMATION
+# ==================================================
 
 filing = st.session_state.filing
 balance_sheet = st.session_state.balance_sheet
 income_statement = st.session_state.income_statement
+company_facts = st.session_state.company_facts
 
 if (
     filing is None
     or balance_sheet is None
     or income_statement is None
+    or company_facts is None
 ):
 
     st.info(
@@ -1670,13 +1678,14 @@ st.divider()
 
 
 # ==================================================
-# FOUR DASHBOARD TABS
+# FIVE DASHBOARD TABS
 # ==================================================
 
-ratio_tab, balance_tab, income_tab, sherlock_tab = st.tabs([
+ratio_tab, balance_tab, income_tab, history_tab, sherlock_tab = st.tabs([
     "📊 Financial Ratios",
     "📋 Balance Sheet",
     "📈 Income Statement",
+    "📉 Historical Performance",
     "🔎 Ask Sherlock"
 ])
 
@@ -1734,7 +1743,28 @@ with income_tab:
 
 
 # ==================================================
-# TAB 4: ASK SHERLOCK
+# TAB 4: HISTORICAL PERFORMANCE
+# ==================================================
+
+with history_tab:
+
+    try:
+
+        display_historical_performance(company_facts)
+
+    except Exception as error:
+
+        st.error(
+            f"Unable to display historical performance: {error}"
+        )
+
+        st.caption(
+            "Please check the historical_performance.py module."
+        )
+
+
+# ==================================================
+# TAB 5: ASK SHERLOCK
 # ==================================================
 
 with sherlock_tab:
