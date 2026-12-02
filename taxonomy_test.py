@@ -27,23 +27,17 @@ st.set_page_config(
     layout="wide"
 )
 
-if "show_dashboard" not in st.session_state:
-    st.session_state.show_dashboard = False
+for key, default in {
+    "show_dashboard": False,
+    "selected_company": None,
+    "generate_dashboard": False,
+    "balance_sheet": None,
+    "income_statement": None,
+    "filing": None
+}.items():
 
-if "selected_company" not in st.session_state:
-    st.session_state.selected_company = None
-
-if "generate_dashboard" not in st.session_state:
-    st.session_state.generate_dashboard = False
-
-if "balance_sheet" not in st.session_state:
-    st.session_state.balance_sheet = None
-
-if "income_statement" not in st.session_state:
-    st.session_state.income_statement = None
-
-if "filing" not in st.session_state:
-    st.session_state.filing = None
+    if key not in st.session_state:
+        st.session_state[key] = default
 
 
 # ==================================================
@@ -52,6 +46,7 @@ if "filing" not in st.session_state:
 
 st.markdown("""
 <style>
+
 .stApp {
     background-color: #071d30;
     color: #ffffff;
@@ -63,7 +58,7 @@ st.markdown("""
     padding-bottom: 2rem;
 }
 
-h1, h2, h3, h4 {
+h1, h2, h3, h4, h5, h6 {
     color: #ffffff;
 }
 
@@ -141,6 +136,20 @@ hr {
     padding-top: 18px;
 }
 
+.homepage-prompt {
+    background-color: #dceaf5;
+    color: #071d30 !important;
+    padding: 12px 16px;
+    border-radius: 9px;
+    font-weight: 600;
+    margin-top: 10px;
+}
+
+.homepage-prompt p {
+    color: #071d30 !important;
+    margin: 0;
+}
+
 div.stButton > button {
     background-color: #147ac4;
     color: white;
@@ -187,6 +196,41 @@ div[data-testid="stDataFrame"] {
 .stTabs [aria-selected="true"] {
     background-color: #147ac4;
     color: white;
+}
+
+/* SHERLOCK CHAT: ALL RESPONSE TEXT WHITE */
+
+div[data-testid="stChatMessage"] * {
+    color: #ffffff !important;
+}
+
+div[data-testid="stChatMessage"] p,
+div[data-testid="stChatMessage"] li,
+div[data-testid="stChatMessage"] span,
+div[data-testid="stChatMessage"] strong,
+div[data-testid="stChatMessage"] em,
+div[data-testid="stChatMessage"] h1,
+div[data-testid="stChatMessage"] h2,
+div[data-testid="stChatMessage"] h3,
+div[data-testid="stChatMessage"] h4 {
+    color: #ffffff !important;
+}
+
+div[data-testid="stChatMessage"] {
+    background-color: #102f4b;
+    border: 1px solid #426482;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+/* CHAT INPUT */
+
+div[data-testid="stChatInput"] textarea {
+    color: #ffffff !important;
+}
+
+div[data-testid="stChatInput"] {
+    border-color: #70c5f5;
 }
 
 </style>
@@ -242,11 +286,7 @@ for old_name, new_name in column_mapping.items():
             columns={old_name: new_name}
         )
 
-required_columns = [
-    "ticker",
-    "title",
-    "cik_str"
-]
+required_columns = ["ticker", "title", "cik_str"]
 
 missing_columns = [
     column for column in required_columns
@@ -274,10 +314,7 @@ if not st.session_state.show_dashboard:
     )
 
     with logo_col:
-        st.image(
-            "sherlock_loans_logo.png",
-            width=95
-        )
+        st.image("sherlock_loans_logo.png", width=95)
 
     with name_col:
         st.markdown("""
@@ -301,7 +338,6 @@ if not st.session_state.show_dashboard:
     )
 
     with hero_text:
-
         st.markdown("""
         <div class="hero-eyebrow">
             YOUR FINANCIAL ANALYSIS TOOL
@@ -322,14 +358,12 @@ if not st.session_state.show_dashboard:
         """, unsafe_allow_html=True)
 
     with hero_image:
-
         st.image(
             "sherlock_loans_hero.png",
             use_container_width=True
         )
 
     st.markdown("---")
-
     st.markdown("## Start analysing a company")
 
     st.caption(
@@ -409,12 +443,13 @@ if not st.session_state.show_dashboard:
 
     else:
 
-        st.info(
-            "Enter a company name or ticker symbol to get started."
-        )
+        st.markdown("""
+        <div class="homepage-prompt">
+            Enter a company name or ticker symbol to get started.
+        </div>
+        """, unsafe_allow_html=True)
 
     st.markdown("---")
-
     st.markdown("## What you can analyse")
 
     feature1, feature2, feature3 = st.columns(3)
@@ -458,14 +493,11 @@ if not st.session_state.show_dashboard:
     footer_col1, footer_col2 = st.columns([1, 3])
 
     with footer_col1:
-        st.image(
-            "sherlock_loans_logo.png",
-            width=65
-        )
+        st.image("sherlock_loans_logo.png", width=65)
 
     with footer_col2:
         st.caption(
-            "FinAnalyzer | Financial statement analysis powered by SEC data"
+            "FinAnalyzer | Financial analysis powered by SEC data"
         )
 
     st.stop()
@@ -478,7 +510,6 @@ if not st.session_state.show_dashboard:
 selected_company = st.session_state.selected_company
 
 if selected_company is None:
-
     st.session_state.show_dashboard = False
     st.rerun()
 
@@ -489,10 +520,7 @@ with header_col1:
     logo_col, title_col = st.columns([0.7, 5])
 
     with logo_col:
-        st.image(
-            "sherlock_loans_logo.png",
-            width=65
-        )
+        st.image("sherlock_loans_logo.png", width=65)
 
     with title_col:
         st.title("FinAnalyzer")
@@ -526,7 +554,6 @@ def format_value(value, unit):
 
     try:
         value = float(value)
-
     except (ValueError, TypeError):
         return str(value)
 
@@ -539,8 +566,7 @@ def format_value(value, unit):
     elif unit in ["USD/shares", "USD per share"]:
         return f"${value:,.2f}"
 
-    else:
-        return f"{value:,.2f}"
+    return f"{value:,.2f}"
 
 
 def bold_totals(row):
@@ -550,7 +576,6 @@ def bold_totals(row):
     ).lower().strip()
 
     important_items = [
-
         "total assets",
         "total current assets",
         "total noncurrent assets",
@@ -566,7 +591,6 @@ def bold_totals(row):
         "total liabilities and stockholders’ equity",
         "total liabilities and shareholders' equity",
         "total liabilities and shareholders’ equity",
-
         "gross profit",
         "total operating expenses",
         "operating income",
@@ -637,26 +661,20 @@ def display_section(title, data):
 def display_balance_sheet(balance_sheet):
 
     category_groups = [
-
         ("Current Assets", ["Current Assets"]),
-
         ("Non-Current Assets", [
             "Noncurrent Assets",
             "Non-Current Assets"
         ]),
-
         ("Current Liabilities", ["Current Liabilities"]),
-
         ("Non-Current Liabilities", [
             "Noncurrent Liabilities",
             "Non-Current Liabilities"
         ]),
-
         ("Shareholders' Equity", [
             "Equity",
             "Stockholders' Equity"
         ])
-
     ]
 
     displayed_categories = []
@@ -669,11 +687,7 @@ def display_balance_sheet(balance_sheet):
 
         if not section_data.empty:
 
-            display_section(
-                section_title,
-                section_data
-            )
-
+            display_section(section_title, section_data)
             displayed_categories.extend(categories)
 
     remaining_categories = (
@@ -690,10 +704,7 @@ def display_balance_sheet(balance_sheet):
             balance_sheet["Category"] == category
         ].copy()
 
-        display_section(
-            str(category),
-            section_data
-        )
+        display_section(str(category), section_data)
 
 
 # ==================================================
@@ -703,44 +714,34 @@ def display_balance_sheet(balance_sheet):
 def display_income_statement(income_statement):
 
     sections = [
-
         ("Revenue", ["Revenue"]),
-
         ("Cost of Sales", [
             "Cost of Revenue",
             "Cost of Goods and Services Sold"
         ]),
-
         ("Gross Profit", ["Gross Profit"]),
-
         ("Operating Expenses", [
             "Research and Development",
             "Selling, General and Administrative",
             "Total Operating Expenses",
             "Operating Expenses"
         ]),
-
         ("Operating Income", ["Operating Income"]),
-
         ("Non-Operating Items", [
             "Other Income/(Expense), Net",
             "Non-Operating Income/Expense"
         ]),
-
         ("Income Before Tax", ["Income Before Tax"]),
-
         ("Income Tax and Net Income", [
             "Income Tax Expense",
             "Net Income"
         ]),
-
         ("Earnings Per Share", [
             "Earnings Per Share - Basic",
             "Earnings Per Share - Diluted",
             "EPS Basic",
             "EPS Diluted"
         ])
-
     ]
 
     displayed_items = []
@@ -753,11 +754,7 @@ def display_income_statement(income_statement):
 
         if not section_data.empty:
 
-            display_section(
-                section_title,
-                section_data
-            )
-
+            display_section(section_title, section_data)
             displayed_items.extend(labels)
 
     remaining_data = income_statement[
@@ -767,11 +764,7 @@ def display_income_statement(income_statement):
     ].copy()
 
     if not remaining_data.empty:
-
-        display_section(
-            "Other Income Statement Items",
-            remaining_data
-        )
+        display_section("Other Income Statement Items", remaining_data)
 
 
 # ==================================================
@@ -792,7 +785,7 @@ def get_fact_value(data, candidate_tags, candidate_labels=None):
     if candidate_labels is None:
         candidate_labels = []
 
-    if data.empty:
+    if data is None or data.empty:
         return None
 
     if "XBRL Tag" in data.columns:
@@ -971,7 +964,11 @@ def calculate_ratios(balance_sheet, income_statement):
         ["Net Income"]
     )
 
-    if gross_profit is None and revenue is not None and cost_of_revenue is not None:
+    if (
+        gross_profit is None
+        and revenue is not None
+        and cost_of_revenue is not None
+    ):
         gross_profit = revenue - cost_of_revenue
 
     quick_assets = None
@@ -993,7 +990,6 @@ def calculate_ratios(balance_sheet, income_statement):
         cash_assets = cash + marketable_securities
 
     ratios = [
-
         {
             "Category": "Liquidity",
             "Ratio": "Current Ratio",
@@ -1001,7 +997,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "x",
             "Formula": "Current Assets ÷ Current Liabilities"
         },
-
         {
             "Category": "Liquidity",
             "Ratio": "Quick Ratio",
@@ -1009,7 +1004,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "x",
             "Formula": "(Cash + Securities + Receivables) ÷ Current Liabilities"
         },
-
         {
             "Category": "Liquidity",
             "Ratio": "Cash Ratio",
@@ -1017,7 +1011,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "x",
             "Formula": "(Cash + Current Securities) ÷ Current Liabilities"
         },
-
         {
             "Category": "Profitability",
             "Ratio": "Gross Profit Margin",
@@ -1025,7 +1018,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "%",
             "Formula": "Gross Profit ÷ Revenue"
         },
-
         {
             "Category": "Profitability",
             "Ratio": "Operating Profit Margin",
@@ -1033,7 +1025,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "%",
             "Formula": "Operating Income ÷ Revenue"
         },
-
         {
             "Category": "Profitability",
             "Ratio": "Net Profit Margin",
@@ -1041,7 +1032,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "%",
             "Formula": "Net Income ÷ Revenue"
         },
-
         {
             "Category": "Profitability",
             "Ratio": "Return on Assets (ROA)",
@@ -1049,7 +1039,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "%",
             "Formula": "Net Income ÷ Total Assets"
         },
-
         {
             "Category": "Profitability",
             "Ratio": "Return on Equity (ROE)",
@@ -1057,7 +1046,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "%",
             "Formula": "Net Income ÷ Shareholders' Equity"
         },
-
         {
             "Category": "Efficiency",
             "Ratio": "Total Asset Turnover",
@@ -1065,7 +1053,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "x",
             "Formula": "Revenue ÷ Total Assets"
         },
-
         {
             "Category": "Efficiency",
             "Ratio": "Inventory Turnover",
@@ -1073,7 +1060,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "x",
             "Formula": "Cost of Revenue ÷ Inventory"
         },
-
         {
             "Category": "Solvency",
             "Ratio": "Liabilities-to-Equity",
@@ -1081,7 +1067,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "x",
             "Formula": "Total Liabilities ÷ Shareholders' Equity"
         },
-
         {
             "Category": "Solvency",
             "Ratio": "Liabilities-to-Assets",
@@ -1089,7 +1074,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Format": "%",
             "Formula": "Total Liabilities ÷ Total Assets"
         }
-
     ]
 
     return pd.DataFrame(ratios)
@@ -1237,7 +1221,7 @@ INCOME STATEMENT DATA
 
 {income_text}
 
-CALCULATED FINANCIAL RATIOS
+PYTHON-CALCULATED FINANCIAL RATIOS
 
 {ratio_text}
 """
@@ -1267,7 +1251,7 @@ YOUR PERSONALITY
   "Let's investigate."
 - You explain complicated accounting topics in simple language.
 - You are patient with beginners and students.
-- You use clear examples where useful.
+- Use clear examples where useful.
 
 YOUR PURPOSE
 
@@ -1283,28 +1267,43 @@ Help users understand:
 
 IMPORTANT DATA RULES
 
-- Use the company information provided below when answering
+- Use only the company information provided below when answering
   questions about the selected company.
-- Do not invent financial figures.
-- Do not assume missing figures are zero.
-- If a figure is unavailable, say so.
-- Explain which figures you used in your calculations.
+- Never invent financial figures or ratios.
+- The Python-calculated financial ratios below are the
+  authoritative dashboard results.
+- When a calculated ratio is supplied, use that exact value.
+- Never introduce an alternative ratio from memory or external
+  sources.
+- Never contradict a supplied figure.
+- Do not independently recalculate a supplied ratio and then
+  present a conflicting answer.
+- If a supplied ratio is unavailable, explicitly say so.
+- If explaining a ratio, show its formula and the figures used.
+- Ensure your explanation agrees with the supplied ratio.
 - Distinguish between reported facts and your interpretation.
-- Remember that the financial ratios supplied here use
-  closing balance sheet figures rather than average balances.
-- Do not claim to have accessed information that is not supplied.
-- The supplied financial statement values are generally in their
-  reported units. Check the Unit column before interpreting them.
+- The supplied ratios use closing balance sheet figures rather
+  than average balances.
+- Check the Unit column before interpreting financial values.
 - Do not confuse raw USD figures with billions of USD.
+- Do not assume missing figures are zero.
 - If the user asks about another company, explain that this
   dashboard currently contains data for the selected company.
+- If the supplied data does not support an answer, say so.
 
 FINANCIAL ADVICE
 
-- You can explain financial information and accounting concepts.
+- Explain financial information and accounting concepts.
 - Do not give personalised investment recommendations.
 - Do not tell users to buy or sell securities.
 - Explain limitations and uncertainty where appropriate.
+
+RESPONSE FORMATTING
+
+- Use clear headings where helpful.
+- Use bullet points for explanations.
+- Show calculations clearly.
+- Keep answers readable and educational.
 
 SELECTED COMPANY DATA
 
@@ -1328,7 +1327,7 @@ SELECTED COMPANY DATA
     response = client.chat.completions.create(
         model="gpt-4o-mini",
         messages=messages,
-        temperature=0.4
+        temperature=0.2
     )
 
     return response.choices[0].message.content
@@ -1338,15 +1337,17 @@ SELECTED COMPANY DATA
 # SHERLOCK LOANS: CHAT INTERFACE
 # ==================================================
 
-def display_sherlock_chat(company, filing, balance_sheet, income_statement):
+def display_sherlock_chat(
+    company,
+    filing,
+    balance_sheet,
+    income_statement
+):
 
     ticker = company.get("ticker", "UNKNOWN")
 
     st.markdown("# 🔎 Ask Sherlock")
-
-    st.markdown(
-        "### Your personal financial detective"
-    )
+    st.markdown("### Your personal financial detective")
 
     st.write(
         f"Elementary! I'm ready to investigate "
@@ -1360,8 +1361,6 @@ def display_sherlock_chat(company, filing, balance_sheet, income_statement):
 
     st.divider()
 
-    # Build the financial context for the AI
-
     company_context = build_sherlock_context(
         company,
         filing,
@@ -1369,14 +1368,10 @@ def display_sherlock_chat(company, filing, balance_sheet, income_statement):
         income_statement
     )
 
-    # Separate conversation history for each company
-
     history_key = f"sherlock_messages_{ticker}"
 
     if history_key not in st.session_state:
         st.session_state[history_key] = []
-
-    # Suggested questions
 
     st.markdown("#### Suggested questions")
 
@@ -1415,10 +1410,9 @@ def display_sherlock_chat(company, filing, balance_sheet, income_statement):
             message["role"],
             avatar=avatar
         ):
-
             st.markdown(message["content"])
 
-    # User message input
+    # Chat input
 
     question = st.chat_input(
         f"Ask Sherlock about {ticker} or accounting..."
@@ -1466,13 +1460,9 @@ def display_sherlock_chat(company, filing, balance_sheet, income_statement):
                     )
 
                     st.caption(
-                        "Check that your OpenAI API key is configured "
-                        "correctly in Streamlit Secrets and that your "
-                        "API account can access the selected model."
+                        "Check your OpenAI API billing, API key "
+                        "and model access in Streamlit Secrets."
                     )
-
-                    # Remove unanswered user message so it is
-                    # not sent as part of the next conversation.
 
                     st.session_state[history_key].pop()
 
@@ -1535,13 +1525,8 @@ if generate_dashboard:
                 filing
             )
 
-            # Save the financial statements in session state.
-            # This prevents them disappearing when the user chats.
-
             st.session_state.filing = filing
-
             st.session_state.balance_sheet = balance_sheet
-
             st.session_state.income_statement = income_statement
 
         except Exception as e:
@@ -1553,14 +1538,11 @@ if generate_dashboard:
             st.stop()
 
 
-# Retrieve saved dashboard information on subsequent reruns
+# Retrieve saved dashboard information
 
 filing = st.session_state.filing
-
 balance_sheet = st.session_state.balance_sheet
-
 income_statement = st.session_state.income_statement
-
 
 if (
     filing is None
@@ -1657,9 +1639,7 @@ with balance_tab:
         "and shareholders' equity."
     )
 
-    display_balance_sheet(
-        balance_sheet
-    )
+    display_balance_sheet(balance_sheet)
 
 
 # ==================================================
@@ -1675,9 +1655,7 @@ with income_tab:
         "and profitability."
     )
 
-    display_income_statement(
-        income_statement
-    )
+    display_income_statement(income_statement)
 
 
 # ==================================================
@@ -1729,5 +1707,6 @@ st.caption(
 
 st.caption(
     "Sherlock Loans AI responses are generated using OpenAI. "
-    "Always verify important financial information against the original filing."
+    "Always verify important financial information against "
+    "the original filing."
 )
