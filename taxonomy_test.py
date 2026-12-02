@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import re
@@ -30,6 +31,9 @@ if "show_dashboard" not in st.session_state:
 
 if "selected_company" not in st.session_state:
     st.session_state.selected_company = None
+
+if "generate_dashboard" not in st.session_state:
+    st.session_state.generate_dashboard = False
 
 
 # ==================================================
@@ -243,19 +247,20 @@ if not st.session_state.show_dashboard:
         )
 
         if st.button(
-            "Analyse Company →",
+            "📊 Generate Financial Dashboard",
             type="primary",
             use_container_width=True
         ):
 
             st.session_state.selected_company = selected_company
             st.session_state.show_dashboard = True
+            st.session_state.generate_dashboard = True
             st.rerun()
 
     else:
 
         st.info(
-            "Try searching for Apple or entering its ticker symbol, AAPL."
+            "Search for a company to generate its financial dashboard."
         )
 
     st.divider()
@@ -326,6 +331,7 @@ with header_col2:
 
         st.session_state.show_dashboard = False
         st.session_state.selected_company = None
+        st.session_state.generate_dashboard = False
         st.rerun()
 
 st.divider()
@@ -968,10 +974,13 @@ st.caption(
     f"Ticker: {selected_company['ticker']}"
 )
 
-if st.button(
-    "Generate Financial Dashboard",
-    type="primary"
-):
+# The homepage button triggers the dashboard automatically.
+generate_dashboard = st.session_state.pop(
+    "generate_dashboard",
+    False
+)
+
+if generate_dashboard:
 
     cik = str(
         selected_company["cik_str"]
