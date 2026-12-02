@@ -21,31 +21,43 @@ INCOME_STATEMENT_TAGS = {
         "CostOfGoodsAndServicesSold",
         "CostOfGoodsSold",
     ],
-    "Gross Profit": ["GrossProfit"],
+    "Gross Profit": [
+        "GrossProfit",
+    ],
     "Research and Development": [
         "ResearchAndDevelopmentExpense",
     ],
     "Selling, General and Administrative": [
         "SellingGeneralAndAdministrativeExpense",
     ],
-    "Operating Income": ["OperatingIncomeLoss"],
-    "Interest Expense": [
-        "InterestExpenseNonOperating",
-        "InterestAndDebtExpense",
+    "Total Operating Expenses": [
+        "OperatingExpenses",
     ],
-    "Other Non-Operating Income": [
-        "OtherNonoperatingIncomeExpense",
+    "Operating Income": [
+        "OperatingIncomeLoss",
+    ],
+    "Other Income/(Expense), Net": [
         "NonoperatingIncomeExpense",
+        "OtherNonoperatingIncomeExpense",
     ],
     "Income Before Tax": [
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxes",
     ],
-    "Income Tax Expense": ["IncomeTaxExpenseBenefit"],
-    "Net Income": ["NetIncomeLoss", "ProfitLoss"],
-    "Earnings Per Share - Basic": ["EarningsPerShareBasic"],
-    "Earnings Per Share - Diluted": ["EarningsPerShareDiluted"],
+    "Income Tax Expense": [
+        "IncomeTaxExpenseBenefit",
+    ],
+    "Net Income": [
+        "NetIncomeLoss",
+        "ProfitLoss",
+    ],
+    "Earnings Per Share - Basic": [
+        "EarningsPerShareBasic",
+    ],
+    "Earnings Per Share - Diluted": [
+        "EarningsPerShareDiluted",
+    ],
 }
 
 
@@ -316,10 +328,6 @@ def validate_balance_sheet(balance_sheet):
             "Status": "Unavailable"
         })
 
-    # ------------------------------------------
-    # GET REPORTED TOTALS
-    # ------------------------------------------
-
     total_assets = get_value("Assets")
     current_assets = get_value("AssetsCurrent")
     noncurrent_assets = get_value("AssetsNoncurrent")
@@ -334,9 +342,7 @@ def validate_balance_sheet(balance_sheet):
         "LiabilitiesAndStockholdersEquity"
     )
 
-    # ------------------------------------------
     # ASSETS
-    # ------------------------------------------
 
     if total_assets is not None and current_assets is not None:
 
@@ -368,9 +374,7 @@ def validate_balance_sheet(balance_sheet):
     else:
         unavailable("Total Assets")
 
-    # ------------------------------------------
-    # INFER TOTAL LIABILITIES IF NECESSARY
-    # ------------------------------------------
+    # TOTAL LIABILITIES
 
     liabilities_inferred = False
 
@@ -383,11 +387,7 @@ def validate_balance_sheet(balance_sheet):
         total_liabilities = total_assets - equity
         liabilities_inferred = True
 
-    # ------------------------------------------
     # NONCURRENT LIABILITIES
-    # ------------------------------------------
-
-    noncurrent_inferred = False
 
     if (
         noncurrent_liabilities is None
@@ -399,11 +399,7 @@ def validate_balance_sheet(balance_sheet):
             total_liabilities - current_liabilities
         )
 
-        noncurrent_inferred = True
-
-    # ------------------------------------------
-    # TOTAL LIABILITIES CHECK
-    # ------------------------------------------
+    # LIABILITY CHECK
 
     if (
         total_liabilities is not None
@@ -416,8 +412,7 @@ def validate_balance_sheet(balance_sheet):
                 "Accounting Check": "Total Liabilities",
                 "Calculation": (
                     "Total assets - Shareholders' equity = "
-                    f"${total_liabilities / 1e9:,.3f}bn "
-                    "(inferred)"
+                    f"${total_liabilities / 1e9:,.3f}bn (inferred)"
                 ),
                 "Difference": 0,
                 "Status": "INFERRED"
@@ -453,9 +448,7 @@ def validate_balance_sheet(balance_sheet):
     else:
         unavailable("Total Liabilities")
 
-    # ------------------------------------------
     # ACCOUNTING EQUATION
-    # ------------------------------------------
 
     if (
         total_liabilities is not None
@@ -478,9 +471,7 @@ def validate_balance_sheet(balance_sheet):
     else:
         unavailable("Accounting Equation")
 
-    # ------------------------------------------
     # LIABILITIES AND EQUITY
-    # ------------------------------------------
 
     if (
         liabilities_equity is not None
