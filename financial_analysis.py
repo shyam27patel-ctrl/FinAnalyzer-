@@ -5,248 +5,225 @@ from xbrl_taxonomy import get_usable_balance_sheet_tags
 
 
 # ==================================================
-# 1. INCOME STATEMENT TAG MAPPINGS
+# INCOME STATEMENT TAGS
 # ==================================================
 
 INCOME_STATEMENT_TAGS = {
     "Revenue": [
         "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "Revenues",
         "SalesRevenueNet",
-        "Revenues"
+        "SalesRevenueGoodsNet",
     ],
+
     "Cost of Revenue": [
-        "CostOfGoodsAndServicesSold",
         "CostOfRevenue",
-        "CostOfGoodsSold"
+        "CostOfGoodsAndServicesSold",
+        "CostOfGoodsSold",
     ],
+
     "Gross Profit": [
-        "GrossProfit"
+        "GrossProfit",
     ],
+
     "Research and Development": [
-        "ResearchAndDevelopmentExpense"
+        "ResearchAndDevelopmentExpense",
     ],
+
     "Selling, General and Administrative": [
         "SellingGeneralAndAdministrativeExpense",
-        "SellingAndMarketingExpense"
     ],
-    "Total Operating Expenses": [
-        "OperatingExpenses"
-    ],
+
     "Operating Income": [
-        "OperatingIncomeLoss"
+        "OperatingIncomeLoss",
     ],
-    "Non-Operating Income": [
-        "NonoperatingIncomeExpense"
+
+    "Interest Expense": [
+        "InterestExpenseNonOperating",
+        "InterestAndDebtExpense",
     ],
+
+    "Other Non-Operating Income": [
+        "OtherNonoperatingIncomeExpense",
+        "NonoperatingIncomeExpense",
+    ],
+
     "Income Before Tax": [
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
-        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxes",
     ],
+
     "Income Tax Expense": [
-        "IncomeTaxExpenseBenefit"
+        "IncomeTaxExpenseBenefit",
     ],
+
     "Net Income": [
-        "NetIncomeLoss"
+        "NetIncomeLoss",
+        "ProfitLoss",
     ],
-    "Basic EPS": [
-        "EarningsPerShareBasic"
+
+    "Earnings Per Share - Basic": [
+        "EarningsPerShareBasic",
     ],
-    "Diluted EPS": [
-        "EarningsPerShareDiluted"
-    ]
+
+    "Earnings Per Share - Diluted": [
+        "EarningsPerShareDiluted",
+    ],
 }
 
 
 # ==================================================
-# 2. DISPLAY LABEL IMPROVEMENTS
+# DISPLAY LABELS
 # ==================================================
 
 DISPLAY_LABELS = {
-    "CashAndCashEquivalentsAtCarryingValue":
-        "Cash and Cash Equivalents",
+    "Assets": "Total Assets",
+    "AssetsCurrent": "Total Current Assets",
+    "AssetsNoncurrent": "Total Noncurrent Assets",
 
-    "AccountsReceivableNetCurrent":
-        "Accounts Receivable, Net",
+    "Liabilities": "Total Liabilities",
+    "LiabilitiesCurrent": "Total Current Liabilities",
+    "LiabilitiesNoncurrent": "Total Noncurrent Liabilities",
 
-    "PropertyPlantAndEquipmentNet":
-        "Property, Plant and Equipment, Net",
+    "StockholdersEquity": "Total Shareholders' Equity",
+    "LiabilitiesAndStockholdersEquity": "Total Liabilities and Equity",
 
-    "PropertyPlantAndEquipmentGross":
-        "Property, Plant and Equipment, Gross",
-
-    "AccumulatedDepreciationDepletionAndAmortizationPropertyPlantAndEquipment":
-        "Accumulated Depreciation of Property, Plant and Equipment",
-
-    "FiniteLivedIntangibleAssetsNet":
-        "Finite-Lived Intangible Assets, Net",
-
-    "FiniteLivedIntangibleAssetsGross":
-        "Finite-Lived Intangible Assets, Gross",
-
-    "FiniteLivedIntangibleAssetsAccumulatedAmortization":
-        "Accumulated Amortization of Finite-Lived Intangible Assets",
-
-    "StockholdersEquity":
-        "Total Shareholders' Equity",
-
-    "RetainedEarningsAccumulatedDeficit":
-        "Retained Earnings",
-
-    "LiabilitiesAndStockholdersEquity":
-        "Total Liabilities and Equity",
-
-    "Assets":
-        "Total Assets",
-
-    "Liabilities":
-        "Total Liabilities",
-
-    "AssetsCurrent":
-        "Total Current Assets",
-
-    "AssetsNoncurrent":
-        "Total Noncurrent Assets",
-
-    "LiabilitiesCurrent":
-        "Total Current Liabilities",
-
-    "LiabilitiesNoncurrent":
-        "Total Noncurrent Liabilities"
+    "CashAndCashEquivalentsAtCarryingValue": "Cash and Cash Equivalents",
+    "CashCashEquivalentsAndShortTermInvestments": "Cash, Cash Equivalents, and Short-Term Investments",
+    "AccountsReceivableNetCurrent": "Accounts Receivable, Net",
+    "InventoryNet": "Inventory, Net",
+    "ShortTermInvestments": "Short-Term Investments",
+    "Goodwill": "Goodwill, Ending Balance",
+    "PropertyPlantAndEquipmentNet": "Property, Plant and Equipment, Net",
+    "PropertyPlantAndEquipmentGross": "Property, Plant and Equipment, Gross",
+    "OperatingLeaseRightOfUseAsset": "Operating Lease, Right-of-Use Asset",
+    "RetainedEarningsAccumulatedDeficit": "Retained Earnings",
 }
 
 
 # ==================================================
-# 3. GET COMPANY US GAAP FACTS
+# RETRIEVE US GAAP FACTS
 # ==================================================
 
 def get_us_gaap_facts(company_facts):
 
-    return company_facts.get(
-        "facts", {}
-    ).get(
-        "us-gaap", {}
+    return (
+        company_facts
+        .get("facts", {})
+        .get("us-gaap", {})
     )
 
 
 # ==================================================
-# 4. FIND A REPORTED FINANCIAL FIGURE
+# FIND A FINANCIAL FACT
 # ==================================================
 
 def find_financial_fact(
     company_facts,
     filing,
     candidate_tags,
-    statement_type
+    statement_type="instant"
 ):
 
-    from datetime import date
+    facts = get_us_gaap_facts(company_facts)
 
-    gaap_facts = get_us_gaap_facts(company_facts)
-
-    report_date = filing["report_date"]
-    accession = filing["accession_number"]
+    accession = filing.get("accession_number")
+    report_date = filing.get("report_date")
 
     for tag in candidate_tags:
 
-        if tag not in gaap_facts:
+        if tag not in facts:
             continue
 
-        fact = gaap_facts[tag]
+        units = facts[tag].get("units", {})
 
-        for unit, records in fact.get("units", {}).items():
+        for unit, observations in units.items():
 
-            matching_records = []
+            matching = []
 
-            for record in records:
+            for observation in observations:
 
-                if record.get("end") != report_date:
+                if observation.get("form") != "10-K":
                     continue
 
-                if record.get("accn") != accession:
+                if observation.get("end") != report_date:
                     continue
 
-                if record.get("form") != "10-K":
+                if accession and observation.get("accn") != accession:
                     continue
 
-                # Balance sheet: instant figures
+                start = observation.get("start")
+
                 if statement_type == "instant":
 
-                    if "start" in record:
+                    if start is not None:
                         continue
 
-                    matching_records.append(record)
-
-                # Income statement: annual duration figures
                 elif statement_type == "duration":
 
-                    start_date = record.get("start")
-
-                    if not start_date:
+                    if start is None:
                         continue
 
-                    start = date.fromisoformat(start_date)
-                    end = date.fromisoformat(report_date)
+                    from datetime import date
 
-                    duration = (end - start).days
+                    try:
+                        start_date = date.fromisoformat(start)
+                        end_date = date.fromisoformat(report_date)
 
-                    if 300 <= duration <= 380:
-                        matching_records.append(record)
+                        days = (end_date - start_date).days
 
-            if matching_records:
+                        if not 300 <= days <= 380:
+                            continue
 
-                if statement_type == "duration":
+                    except (ValueError, TypeError):
+                        continue
 
-                    matching_records.sort(
-                        key=lambda x: abs(
-                            (
-                                date.fromisoformat(x["end"])
-                                - date.fromisoformat(x["start"])
-                            ).days - 365
-                        )
-                    )
+                matching.append(observation)
 
-                else:
+            if matching:
 
-                    matching_records.sort(
-                        key=lambda x: x.get("filed", ""),
-                        reverse=True
-                    )
-
-                selected = matching_records[0]
+                matching.sort(
+                    key=lambda x: x.get("filed", ""),
+                    reverse=True
+                )
 
                 return {
-                    "value": selected["val"],
-                    "tag": tag,
-                    "unit": unit
+                    "Tag": tag,
+                    "Value": matching[0]["val"],
+                    "Unit": unit,
+                    "Description": facts[tag].get(
+                        "label",
+                        tag
+                    )
                 }
 
     return None
 
 
 # ==================================================
-# 5. BUILD BALANCE SHEET
+# BUILD BALANCE SHEET
 # ==================================================
 
 def build_balance_sheet(company_facts, filing):
 
+    facts = get_us_gaap_facts(company_facts)
+
+    usable_tags = get_usable_balance_sheet_tags()
+
     rows = []
 
-    gaap_facts = get_us_gaap_facts(company_facts)
+    for tag in usable_tags:
 
-    taxonomy_tags = get_usable_balance_sheet_tags()
-
-    for _, concept in taxonomy_tags.iterrows():
-
-        tag = concept["Tag"]
-
-        if tag not in gaap_facts:
+        if tag not in facts:
             continue
 
         result = find_financial_fact(
             company_facts,
             filing,
             [tag],
-            "instant"
+            statement_type="instant"
         )
 
         if result is None:
@@ -254,210 +231,202 @@ def build_balance_sheet(company_facts, filing):
 
         label = DISPLAY_LABELS.get(
             tag,
-            concept["Label"] if pd.notna(concept["Label"]) else tag
+            result["Description"]
         )
 
         rows.append({
-            "Category": concept["Category"],
             "Financial Statement Item": label,
-            "Value": result["value"],
-            "XBRL Tag": result["tag"],
-            "Unit": result["unit"]
+            "Value": result["Value"],
+            "Unit": result["Unit"],
+            "XBRL Tag": tag
         })
+
+    if not rows:
+
+        return pd.DataFrame(
+            columns=[
+                "Financial Statement Item",
+                "Value",
+                "Unit",
+                "XBRL Tag"
+            ]
+        )
 
     balance_sheet = pd.DataFrame(rows)
 
-    if not balance_sheet.empty:
+    balance_sheet = balance_sheet.drop_duplicates(
+        subset=["XBRL Tag"]
+    )
 
-        balance_sheet = balance_sheet.drop_duplicates(
-            subset=["XBRL Tag"]
-        )
-
-        category_order = [
-            "Current Assets",
-            "Noncurrent Assets",
-            "Total Assets",
-            "Current Liabilities",
-            "Noncurrent Liabilities",
-            "Total Liabilities",
-            "Temporary Equity",
-            "Redeemable Noncontrolling Interests",
-            "Noncontrolling Interests",
-            "Equity",
-            "Partnership and Member Equity",
-            "Total Liabilities and Equity",
-            "Other / Specialist"
-        ]
-
-        balance_sheet["Category Order"] = (
-            balance_sheet["Category"].map(
-                {
-                    category: index
-                    for index, category in enumerate(category_order)
-                }
-            ).fillna(len(category_order))
-        )
-
-        balance_sheet = (
-            balance_sheet
-            .sort_values(
-                ["Category Order", "Financial Statement Item"]
-            )
-            .drop(columns=["Category Order"])
-            .reset_index(drop=True)
-        )
+    balance_sheet = balance_sheet.sort_values(
+        by="Financial Statement Item"
+    ).reset_index(drop=True)
 
     return balance_sheet
 
 
 # ==================================================
-# 6. BUILD INCOME STATEMENT
+# BUILD INCOME STATEMENT
 # ==================================================
 
 def build_income_statement(company_facts, filing):
 
     rows = []
 
-    for label, tags in INCOME_STATEMENT_TAGS.items():
+    for display_name, candidate_tags in INCOME_STATEMENT_TAGS.items():
 
         result = find_financial_fact(
             company_facts,
             filing,
-            tags,
-            "duration"
+            candidate_tags,
+            statement_type="duration"
         )
 
         if result is None:
             continue
 
         rows.append({
-            "Financial Statement Item": label,
-            "Value": result["value"],
-            "XBRL Tag": result["tag"],
-            "Unit": result["unit"]
+            "Financial Statement Item": display_name,
+            "Value": result["Value"],
+            "Unit": result["Unit"],
+            "XBRL Tag": result["Tag"]
         })
 
     return pd.DataFrame(rows)
 
 
 # ==================================================
-# 7. BALANCE SHEET VALIDATION
+# VALIDATE BALANCE SHEET
 # ==================================================
 
 def validate_balance_sheet(balance_sheet):
 
-    if balance_sheet.empty:
+    tolerance = 1_000_000
 
-        return pd.DataFrame([{
-            "Accounting Check": "Balance Sheet",
-            "Calculation": "No balance sheet data available",
-            "Difference": None,
-            "Status": "Unavailable"
-        }])
+    results = []
 
-    # Retrieve a figure using its XBRL tag
     def get_value(tag):
 
-        matching_rows = balance_sheet[
+        rows = balance_sheet[
             balance_sheet["XBRL Tag"] == tag
         ]
 
-        if matching_rows.empty:
+        if rows.empty:
             return None
 
-        return float(matching_rows.iloc[0]["Value"])
+        return float(rows.iloc[0]["Value"])
 
-    # Allow a small difference for rounding
-    tolerance = 1_000_000
-
-    checks = []
-
-    def add_check(name, calculation, actual, expected):
-
-        if actual is None or expected is None:
-
-            checks.append({
-                "Accounting Check": name,
-                "Calculation": calculation,
-                "Difference": None,
-                "Status": "Unavailable"
-            })
-
-            return
+    def add_check(
+        name,
+        calculation,
+        actual,
+        expected
+    ):
 
         difference = actual - expected
 
-        if abs(difference) <= tolerance:
-            status = "PASS"
-        else:
-            status = "CHECK"
+        status = (
+            "PASS"
+            if abs(difference) <= tolerance
+            else "CHECK"
+        )
 
-        checks.append({
+        results.append({
             "Accounting Check": name,
             "Calculation": calculation,
             "Difference": difference,
             "Status": status
         })
 
-    # CHECK 1: ASSETS
-    current_assets = get_value("AssetsCurrent")
-    noncurrent_assets = get_value("AssetsNoncurrent")
+    def unavailable(name):
+
+        results.append({
+            "Accounting Check": name,
+            "Calculation": "Required figures not available",
+            "Difference": None,
+            "Status": "Unavailable"
+        })
+
+    # ------------------------------------------
+    # CHECK TOTAL ASSETS
+    # ------------------------------------------
+
+    def validate_total(
+        name,
+        total_tag,
+        current_tag,
+        noncurrent_tag
+    ):
+
+        total = get_value(total_tag)
+        current = get_value(current_tag)
+        noncurrent = get_value(noncurrent_tag)
+
+        if total is None or current is None:
+
+            unavailable(name)
+            return
+
+        if noncurrent is not None:
+
+            add_check(
+                name,
+                "Current + Noncurrent = Total",
+                current + noncurrent,
+                total
+            )
+
+        else:
+
+            implied_noncurrent = total - current
+
+            results.append({
+                "Accounting Check": name,
+                "Calculation": (
+                    f"Current: ${current / 1e9:,.3f}bn + "
+                    f"Implied Noncurrent: "
+                    f"${implied_noncurrent / 1e9:,.3f}bn = "
+                    f"Total: ${total / 1e9:,.3f}bn"
+                ),
+                "Difference": 0,
+                "Status": "INFERRED"
+            })
+
+    # ------------------------------------------
+    # 1. ASSETS
+    # ------------------------------------------
+
+    validate_total(
+        "Total Assets",
+        "Assets",
+        "AssetsCurrent",
+        "AssetsNoncurrent"
+    )
+
+    # ------------------------------------------
+    # 2. LIABILITIES
+    # ------------------------------------------
+
+    validate_total(
+        "Total Liabilities",
+        "Liabilities",
+        "LiabilitiesCurrent",
+        "LiabilitiesNoncurrent"
+    )
+
+    # ------------------------------------------
+    # 3. ACCOUNTING EQUATION
+    # ------------------------------------------
+
+    total_liabilities = get_value("Liabilities")
+    equity = get_value("StockholdersEquity")
     total_assets = get_value("Assets")
 
     if (
-        current_assets is not None
-        and noncurrent_assets is not None
+        total_liabilities is not None
+        and equity is not None
+        and total_assets is not None
     ):
-
-        add_check(
-            "Total Assets",
-            "Current Assets + Noncurrent Assets",
-            current_assets + noncurrent_assets,
-            total_assets
-        )
-
-    else:
-
-        add_check(
-            "Total Assets",
-            "Current Assets + Noncurrent Assets",
-            None,
-            total_assets
-        )
-
-    # CHECK 2: LIABILITIES
-    current_liabilities = get_value("LiabilitiesCurrent")
-    noncurrent_liabilities = get_value("LiabilitiesNoncurrent")
-    total_liabilities = get_value("Liabilities")
-
-    if (
-        current_liabilities is not None
-        and noncurrent_liabilities is not None
-    ):
-
-        add_check(
-            "Total Liabilities",
-            "Current Liabilities + Noncurrent Liabilities",
-            current_liabilities + noncurrent_liabilities,
-            total_liabilities
-        )
-
-    else:
-
-        add_check(
-            "Total Liabilities",
-            "Current Liabilities + Noncurrent Liabilities",
-            None,
-            total_liabilities
-        )
-
-    # CHECK 3: ACCOUNTING EQUATION
-    equity = get_value("StockholdersEquity")
-    liabilities_and_equity = get_value(
-        "LiabilitiesAndStockholdersEquity"
-    )
-
-    if total_liabilities is not None and equity is not None:
 
         add_check(
             "Accounting Equation",
@@ -468,33 +437,30 @@ def validate_balance_sheet(balance_sheet):
 
     else:
 
-        add_check(
-            "Accounting Equation",
-            "Total Liabilities + Shareholders' Equity",
-            None,
-            total_assets
-        )
+        unavailable("Accounting Equation")
 
-    # CHECK 4: LIABILITIES AND EQUITY PRESENTATION
+    # ------------------------------------------
+    # 4. LIABILITIES AND EQUITY
+    # ------------------------------------------
+
+    liabilities_equity = get_value(
+        "LiabilitiesAndStockholdersEquity"
+    )
+
     if (
-        liabilities_and_equity is not None
+        liabilities_equity is not None
         and total_assets is not None
     ):
 
         add_check(
             "Liabilities and Equity",
             "Total Liabilities and Equity = Total Assets",
-            liabilities_and_equity,
+            liabilities_equity,
             total_assets
         )
 
     else:
 
-        add_check(
-            "Liabilities and Equity",
-            "Total Liabilities and Equity = Total Assets",
-            None,
-            total_assets
-        )
+        unavailable("Liabilities and Equity")
 
-    return pd.DataFrame(checks)
+    return pd.DataFrame(results)
