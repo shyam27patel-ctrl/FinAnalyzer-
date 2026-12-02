@@ -270,22 +270,28 @@ div[data-testid="stDataFrame"] {
     border-radius: 8px;
 }
 
+
+/* DASHBOARD TABS */
+
 .stTabs [data-baseweb="tab-list"] {
-    gap: 12px;
+    gap: 8px;
     border-bottom: 1px solid #426482;
+    padding-bottom: 5px;
 }
 
 .stTabs [data-baseweb="tab"] {
     background-color: #102f4b;
     color: #e4edf5;
+    border: 1px solid #426482;
     border-radius: 10px 10px 0 0;
-    padding: 14px 24px;
+    padding: 14px 20px;
     font-weight: 700;
 }
 
 .stTabs [aria-selected="true"] {
     background-color: #147ac4;
     color: white;
+    border-bottom: 3px solid #70c5f5;
 }
 
 .dashboard-label {
@@ -633,9 +639,8 @@ if not st.session_state.show_dashboard:
         <div class="feature-card">
             <h3>▤ Financial Statements</h3>
             <p>
-                Explore company balance sheets and income
-                statements to understand financial position
-                and performance.
+                Explore company financial statements to understand
+                financial position and performance.
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -847,114 +852,6 @@ def display_section(title, data, show_classification=False):
         use_container_width=True,
         hide_index=True,
         column_config=column_config
-    )
-
-
-# ==================================================
-# BALANCE SHEET
-# ==================================================
-
-def display_balance_sheet(balance_sheet):
-
-    if balance_sheet is None or balance_sheet.empty:
-
-        st.warning(
-            "No balance sheet information was found for this filing."
-        )
-        return
-
-    st.markdown(
-        "### Reported Balance Sheet Totals"
-    )
-
-    st.caption(
-        "These are reported XBRL totals from the company's filing. "
-        "They are not calculated estimates."
-    )
-
-    if "Category" in balance_sheet.columns:
-
-        totals_data = balance_sheet[
-            balance_sheet["Category"].astype(str).str.lower().isin(
-                ["reported totals", "total", "totals"]
-            )
-        ].copy()
-
-    else:
-        totals_data = pd.DataFrame()
-
-    if not totals_data.empty:
-
-        display_section(
-            "Key Totals",
-            totals_data,
-            show_classification=True
-        )
-
-    category_groups = [
-        ("Current Assets", ["Current Assets"]),
-        ("Non-Current Assets", ["Noncurrent Assets", "Non-Current Assets"]),
-        ("Current Liabilities", ["Current Liabilities"]),
-        ("Non-Current Liabilities", ["Noncurrent Liabilities", "Non-Current Liabilities"]),
-        ("Shareholders' Equity", ["Equity", "Stockholders' Equity"])
-    ]
-
-    displayed_categories = [
-        "reported totals",
-        "total",
-        "totals"
-    ]
-
-    for section_title, categories in category_groups:
-
-        section_data = balance_sheet[
-            balance_sheet["Category"].isin(categories)
-        ].copy()
-
-        if not section_data.empty:
-
-            display_section(
-                section_title,
-                section_data,
-                show_classification=True
-            )
-
-            displayed_categories.extend(
-                [category.lower() for category in categories]
-            )
-
-    remaining_data = balance_sheet[
-        ~balance_sheet["Category"].astype(str).str.lower().isin(
-            displayed_categories
-        )
-    ].copy()
-
-    if not remaining_data.empty:
-
-        remaining_categories = (
-            remaining_data["Category"]
-            .dropna()
-            .unique()
-        )
-
-        for category in remaining_categories:
-
-            section_data = remaining_data[
-                remaining_data["Category"] == category
-            ].copy()
-
-            if not section_data.empty:
-
-                display_section(
-                    str(category),
-                    section_data,
-                    show_classification=True
-                )
-
-    st.caption(
-        "Account classifications are automated descriptions of "
-        "the reported XBRL concepts. They should be checked against "
-        "the original SEC filing when interpreting unusual accounts."
     )
 
 
@@ -1836,9 +1733,7 @@ def display_headline_metrics(metrics):
             metrics.get("equity_source", "Unavailable")
         )
 
-    # --------------------------------------------------
     # STANDARDISED ASSETS BREAKDOWN
-    # --------------------------------------------------
 
     st.divider()
 
@@ -1889,9 +1784,7 @@ def display_headline_metrics(metrics):
             metrics.get("noncurrent_liabilities_source", "Unavailable")
         )
 
-    # --------------------------------------------------
     # EQUITY BREAKDOWN
-    # --------------------------------------------------
 
     st.markdown("#### Equity Breakdown")
 
@@ -1944,9 +1837,7 @@ def display_headline_metrics(metrics):
         "be separately reported."
     )
 
-    # --------------------------------------------------
     # ACCOUNTING EQUATION CHECK
-    # --------------------------------------------------
 
     st.markdown("#### Accounting equation check")
 
@@ -1988,19 +1879,6 @@ def display_headline_metrics(metrics):
             "Difference (Assets minus Liabilities and Equity): "
             f"{format_overview_amount(difference)}"
         )
-
-
-# ==================================================
-# MAIN FINANCIAL DASHBOARD
-# ==================================================
-
-st.markdown(
-    f"## {selected_company['title']}"
-)
-
-st.caption(
-    f"Ticker: {selected_company['ticker']}"
-)
 
 
 # ==================================================
@@ -2084,81 +1962,26 @@ if (
     st.stop()
 
 
-# CUSTOM DASHBOARD SUCCESS MESSAGE
-
-st.markdown("""
-<div class="custom-success-message">
-    ✓ Financial dashboard generated successfully.
-</div>
-""", unsafe_allow_html=True)
-
-
 # ==================================================
-# COMPANY OVERVIEW
+# DASHBOARD COMPANY HEADER
 # ==================================================
 
 st.markdown(
-    '<div class="dashboard-label">COMPANY PROFILE</div>',
-    unsafe_allow_html=True
+    f"## {selected_company['title']}"
 )
-
-st.markdown(
-    f'<div class="company-heading">'
-    f'{selected_company["title"]} '
-    f'({selected_company["ticker"]})'
-    f'</div>',
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    '<div class="dashboard-subheading">'
-    'Financial overview based on the latest available annual SEC filing'
-    '</div>',
-    unsafe_allow_html=True
-)
-
-
-# ==================================================
-# THREE MAIN FINANCIAL FIGURES AND BREAKDOWN
-# ==================================================
-
-display_headline_metrics(headline_metrics)
-
-
-# ==================================================
-# REPORTING INFORMATION
-# ==================================================
-
-report_date = filing.get("report_date", "N/A")
-filing_date = filing.get("filing_date", "N/A")
-
-info_col1, info_col2 = st.columns(2)
-
-with info_col1:
-    st.caption(
-        f"Financial reporting date: {report_date}"
-    )
-
-with info_col2:
-    st.caption(
-        f"SEC filing date: {filing_date}"
-    )
 
 st.caption(
-    "Source: SEC EDGAR Company Facts and annual Form 10-K. "
-    "Financial amounts are displayed in US dollars (billions)."
+    f"Ticker: {selected_company['ticker']}"
 )
-
-st.divider()
 
 
 # ==================================================
 # FIVE DASHBOARD TABS
 # ==================================================
 
-ratio_tab, balance_tab, income_tab, history_tab, sherlock_tab = st.tabs([
+main_tab, ratio_tab, income_tab, history_tab, sherlock_tab = st.tabs([
+    "🏠 Main Dashboard",
     "📊 Financial Ratios",
-    "📋 Balance Sheet",
     "📈 Income Statement",
     "📉 Historical Performance",
     "🔎 Ask Sherlock"
@@ -2166,7 +1989,62 @@ ratio_tab, balance_tab, income_tab, history_tab, sherlock_tab = st.tabs([
 
 
 # ==================================================
-# TAB 1: FINANCIAL RATIOS
+# TAB 1: MAIN DASHBOARD
+# ==================================================
+
+with main_tab:
+
+    st.markdown("""
+    <div class="custom-success-message">
+        ✓ Financial dashboard generated successfully.
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="dashboard-label">COMPANY PROFILE</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f'<div class="company-heading">'
+        f'{selected_company["title"]} '
+        f'({selected_company["ticker"]})'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="dashboard-subheading">'
+        'Financial overview based on the latest available annual SEC filing'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    display_headline_metrics(headline_metrics)
+
+    report_date = filing.get("report_date", "N/A")
+    filing_date = filing.get("filing_date", "N/A")
+
+    info_col1, info_col2 = st.columns(2)
+
+    with info_col1:
+        st.caption(
+            f"Financial reporting date: {report_date}"
+        )
+
+    with info_col2:
+        st.caption(
+            f"SEC filing date: {filing_date}"
+        )
+
+    st.caption(
+        "Source: SEC EDGAR Company Facts and annual Form 10-K. "
+        "Financial amounts are displayed in US dollars (billions)."
+    )
+
+
+# ==================================================
+# TAB 2: FINANCIAL RATIOS
 # ==================================================
 
 with ratio_tab:
@@ -2183,22 +2061,6 @@ with ratio_tab:
         balance_sheet,
         income_statement
     )
-
-
-# ==================================================
-# TAB 2: BALANCE SHEET
-# ==================================================
-
-with balance_tab:
-
-    st.markdown("# Balance Sheet")
-
-    st.caption(
-        "A breakdown of the company's assets, liabilities "
-        "and shareholders' equity."
-    )
-
-    display_balance_sheet(balance_sheet)
 
 
 # ==================================================
@@ -2222,6 +2084,8 @@ with income_tab:
 # ==================================================
 
 with history_tab:
+
+    st.markdown("# Historical Performance")
 
     try:
 
