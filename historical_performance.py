@@ -1,5 +1,6 @@
 
 import pandas as pd
+import streamlit as st
 
 
 # ============================================================
@@ -99,7 +100,6 @@ def find_concept(company_facts, possible_concepts):
             if concept in taxonomy_facts:
                 return taxonomy_facts[concept], concept
 
-    # Search other taxonomies if necessary
     for taxonomy, taxonomy_facts in facts.items():
 
         for concept in possible_concepts:
@@ -191,11 +191,8 @@ def get_annual_history(
     if fact_type == "duration":
         df["Start"] = pd.to_datetime(df["Start"])
 
-    # Prefer the most recent filing for each annual period.
-    # Require a full financial year for duration facts.
-    df = df.sort_values("Filed")
-
     if fact_type == "duration":
+
         df = df.sort_values(
             ["Period End", "Start", "Filed"]
         )
@@ -205,7 +202,6 @@ def get_annual_history(
             keep="last"
         )
 
-        # Keep full-year records only
         df = df[
             df.apply(
                 lambda row: 300 <= (
@@ -216,6 +212,11 @@ def get_annual_history(
         ]
 
     else:
+
+        df = df.sort_values(
+            ["Period End", "Filed"]
+        )
+
         df = df.drop_duplicates(
             subset=["Period End"],
             keep="last"
@@ -223,7 +224,6 @@ def get_annual_history(
 
     df = df.sort_values("Period End")
 
-    # Return latest three reporting periods
     df = df.tail(years).reset_index(drop=True)
 
     df["Fiscal Year"] = df["Period End"].dt.year
@@ -254,7 +254,9 @@ def get_metric_history(
         )
 
         if not df.empty:
+
             df = df.copy()
+
             df["Value"] = df["Value"] / (
                 1_000_000_000
                 if df["Unit"].iloc[0] == "USD"
@@ -312,3 +314,105 @@ def get_historical_income_statement(company_facts, years=3):
             results[name] = df
 
     return results
+
+
+# ============================================================
+# HISTORICAL PERFORMANCE WEBSITE DISPLAY
+# ============================================================
+
+def display_historical_performance(company_facts):
+
+    st.subheader("Historical Performance")
+
+    st.write(
+        "Explore how the company's financial performance "
+        "has changed over its three most recent financial years."
+    )
+
+    # Retrieve historical financial information
+
+    with st.spinner("Loading historical financial data..."):
+
+        balance_sheet = get_historical_balance_sheet(
+            company_facts,
+            years=3
+        )
+
+        income_statement = get_historical_income_statement(
+            company_facts,
+            years=3
+        )
+
+    # Select financial statement
+
+    statement = st.selectbox(
+        "Select Financial Statement",
+        ["Income Statement", "Balance Sheet"],
+        key="historical_statement"
+    )
+
+    if statement == "Income Statement":
+        available_metrics = income_statement
+    else:
+        available_metrics = balance_sheet
+
+    if not available_metrics:
+
+        st.warning(
+            "No historical data is available for this statement."
+        )
+        return
+
+    # Select metric
+
+    metric = st.selectbox(
+        "Select Financial Metric",
+        list(available_metrics.keys()),
+        key="historical_metric"
+    )
+
+    df = available_metrics[metric].copy()
+
+    if df.empty:
+
+        st.warning("No historical data found for this metric.")
+        return
+
+    # Display selected metric
+
+    st.divider()
+
+    st.markdown(f"### {metric}")
+
+    st.caption(
+        "Values are shown in billions of USD where applicable."
+    )
+
+    # Display graph
+
+    chart_data = df.set_index("Fiscal Year")[["Value"]]
+
+    st.line_chart(
+        chart_data,
+        y="Value",
+        x_label="Fiscal Year",
+        y_label="Value (billions)"
+    )
+
+    # Display figures
+
+    st.markdown("### Historical Figures")
+
+    display_df = df.copy()
+
+    display_df["Period End"] = (
+        display_df["Period End"].dt.strftime("%d %b %Y")
+    )
+
+    display_df["Value"] = display_df["Value"].round(3)
+
+    st.dataframe(
+        display_df,
+        use_container_width=True,
+        hide_index=True
+    )
