@@ -26,8 +26,12 @@ st.set_page_config(
     layout="wide"
 )
 
-st.title("📊 FinAnalyzer")
-st.caption("Financial Statement Analysis Dashboard")
+# Navigation state
+if "show_dashboard" not in st.session_state:
+    st.session_state.show_dashboard = False
+
+if "selected_company" not in st.session_state:
+    st.session_state.selected_company = None
 
 
 # ==================================================
@@ -62,91 +66,267 @@ except Exception as e:
 
 
 # ==================================================
-# COMPANY SEARCH
+# PREPARE COMPANY DATA
 # ==================================================
 
-st.markdown("### Company Search")
+column_mapping = {
+    "symbol": "ticker",
+    "name": "title",
+    "cik": "cik_str"
+}
 
-search_term = st.text_input(
-    "Enter a company name or ticker symbol",
-    placeholder="e.g. Apple or AAPL"
-)
+for old_name, new_name in column_mapping.items():
 
-selected_company = None
+    if new_name not in companies_df.columns and old_name in companies_df.columns:
 
-if search_term:
-
-    search_upper = search_term.upper().strip()
-
-    column_mapping = {
-        "symbol": "ticker",
-        "name": "title",
-        "cik": "cik_str"
-    }
-
-    for old_name, new_name in column_mapping.items():
-
-        if new_name not in companies_df.columns and old_name in companies_df.columns:
-
-            companies_df = companies_df.rename(
-                columns={old_name: new_name}
-            )
-
-    required_columns = [
-        "ticker",
-        "title",
-        "cik_str"
-    ]
-
-    missing_columns = [
-        column for column in required_columns
-        if column not in companies_df.columns
-    ]
-
-    if missing_columns:
-        st.error(
-            f"Company data is missing columns: {missing_columns}"
+        companies_df = companies_df.rename(
+            columns={old_name: new_name}
         )
-        st.stop()
 
-    companies_df["ticker"] = companies_df["ticker"].astype(str)
-    companies_df["title"] = companies_df["title"].astype(str)
+required_columns = [
+    "ticker",
+    "title",
+    "cik_str"
+]
 
-    exact_match = companies_df[
-        companies_df["ticker"].str.upper() == search_upper
-    ]
+missing_columns = [
+    column for column in required_columns
+    if column not in companies_df.columns
+]
 
-    if not exact_match.empty:
+if missing_columns:
+    st.error(
+        f"Company data is missing columns: {missing_columns}"
+    )
+    st.stop()
 
-        selected_company = exact_match.iloc[0].to_dict()
+companies_df["ticker"] = companies_df["ticker"].astype(str)
+companies_df["title"] = companies_df["title"].astype(str)
+
+
+# ==================================================
+# HOMEPAGE
+# ==================================================
+
+if not st.session_state.show_dashboard:
+
+    # Top branding
+    st.markdown(
+        """
+        <div style="
+            padding: 12px 0 20px 0;
+            border-bottom: 1px solid #444444;
+            margin-bottom: 35px;
+        ">
+            <span style="font-size: 30px; font-weight: 700;">
+                📊 FinAnalyzer
+            </span>
+            <span style="
+                float: right;
+                font-size: 14px;
+                padding-top: 12px;
+                color: #999999;
+            ">
+                FINANCIAL ANALYSIS PLATFORM
+            </span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # Main hero section
+    st.markdown(
+        """
+        <div style="
+            background: linear-gradient(120deg, #10243A, #1D405B);
+            padding: 55px 45px;
+            border-radius: 14px;
+            margin-bottom: 30px;
+        ">
+            <div style="
+                color: #80C7FF;
+                font-size: 14px;
+                font-weight: 600;
+                letter-spacing: 2px;
+                margin-bottom: 18px;
+            ">
+                YOUR FINANCIAL ANALYSIS TOOL
+            </div>
+
+            <div style="
+                color: white;
+                font-size: 42px;
+                font-weight: 700;
+                line-height: 1.2;
+                margin-bottom: 18px;
+            ">
+                Understand the numbers.<br>
+                Analyse the business.
+            </div>
+
+            <div style="
+                color: #D5E2ED;
+                font-size: 18px;
+                max-width: 700px;
+                line-height: 1.6;
+            ">
+                Explore company financial statements and calculate
+                key financial ratios using information from official
+                SEC filings.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # Company search
+    st.markdown("## Start analysing a company")
+
+    st.caption(
+        "Search by company name or ticker symbol to get started."
+    )
+
+    search_term = st.text_input(
+        "Company search",
+        placeholder="For example: Apple or AAPL",
+        label_visibility="collapsed"
+    )
+
+    selected_company = None
+
+    if search_term:
+
+        search_upper = search_term.upper().strip()
+
+        exact_match = companies_df[
+            companies_df["ticker"].str.upper() == search_upper
+        ]
+
+        if not exact_match.empty:
+
+            selected_company = exact_match.iloc[0].to_dict()
+
+        else:
+
+            matching_companies = companies_df[
+                companies_df["title"].str.contains(
+                    search_term,
+                    case=False,
+                    na=False,
+                    regex=False
+                )
+            ].head(50)
+
+            if not matching_companies.empty:
+
+                company_options = {
+                    f"{row['title']} ({row['ticker']})": row.to_dict()
+                    for _, row in matching_companies.iterrows()
+                }
+
+                selected_label = st.selectbox(
+                    "Choose the company you want to analyse",
+                    options=list(company_options.keys())
+                )
+
+                selected_company = company_options[selected_label]
+
+            else:
+                st.warning("No matching company found.")
+
+    if selected_company:
+
+        st.success(
+            f"Selected: {selected_company['title']} "
+            f"({selected_company['ticker']})"
+        )
+
+        if st.button(
+            "Analyse Company →",
+            type="primary",
+            use_container_width=True
+        ):
+
+            st.session_state.selected_company = selected_company
+            st.session_state.show_dashboard = True
+            st.rerun()
 
     else:
 
-        matching_companies = companies_df[
-            companies_df["title"].str.contains(
-                search_term,
-                case=False,
-                na=False,
-                regex=False
-            )
-        ].head(50)
+        st.info(
+            "Try searching for Apple or entering its ticker symbol, AAPL."
+        )
 
-        if not matching_companies.empty:
+    st.divider()
 
-            company_options = {
-                f"{row['title']} ({row['ticker']})": row.to_dict()
-                for _, row in matching_companies.iterrows()
-            }
+    # Features
+    st.markdown("## What you can analyse")
 
-            selected_label = st.selectbox(
-                "Select a company",
-                options=list(company_options.keys())
-            )
+    feature1, feature2, feature3 = st.columns(3)
 
-            selected_company = company_options[selected_label]
+    with feature1:
 
-        else:
-            st.warning("No matching company found.")
+        st.markdown("### 📑 Financial Statements")
+
+        st.write(
+            "Explore company balance sheets and income statements "
+            "to understand financial position and performance."
+        )
+
+    with feature2:
+
+        st.markdown("### 📈 Financial Ratios")
+
+        st.write(
+            "Calculate 12 financial ratios across liquidity, "
+            "profitability, efficiency and solvency."
+        )
+
+    with feature3:
+
+        st.markdown("### 🏛️ SEC Filings")
+
+        st.write(
+            "Use company financial information sourced from "
+            "SEC EDGAR filings."
+        )
+
+    st.divider()
+
+    st.caption(
+        "FinAnalyzer | Financial statement analysis powered by SEC data"
+    )
+
+    st.stop()
+
+
+# ==================================================
+# DASHBOARD PAGE HEADER
+# ==================================================
+
+selected_company = st.session_state.selected_company
+
+if selected_company is None:
+
+    st.session_state.show_dashboard = False
+    st.rerun()
+
+header_col1, header_col2 = st.columns([5, 1])
+
+with header_col1:
+
+    st.title("📊 FinAnalyzer")
+    st.caption("Financial Statement Analysis Dashboard")
+
+with header_col2:
+
+    if st.button("← Back to Home", use_container_width=True):
+
+        st.session_state.show_dashboard = False
+        st.session_state.selected_company = None
+        st.rerun()
+
+st.divider()
 
 
 # ==================================================
@@ -775,154 +955,150 @@ def display_ratios(balance_sheet, income_statement):
 
 
 # ==================================================
-# MAIN DASHBOARD
+# MAIN FINANCIAL DASHBOARD
 # ==================================================
 
-if selected_company:
+st.markdown(
+    f"## {selected_company['title']}"
+)
+
+st.caption(
+    f"Ticker: {selected_company['ticker']}"
+)
+
+if st.button(
+    "Generate Financial Dashboard",
+    type="primary"
+):
+
+    cik = str(
+        selected_company["cik_str"]
+    ).zfill(10)
+
+    with st.spinner(
+        "Retrieving SEC filing and building financial dashboard..."
+    ):
+
+        try:
+
+            filing = get_latest_10k(cik)
+
+            company_facts = get_company_facts(cik)
+
+            balance_sheet = build_balance_sheet(
+                company_facts,
+                filing
+            )
+
+            income_statement = build_income_statement(
+                company_facts,
+                filing
+            )
+
+        except Exception as e:
+
+            st.error(
+                f"An error occurred while analysing the company: {e}"
+            )
+
+            st.stop()
+
+    st.success("Financial dashboard generated successfully.")
+
+    # ------------------------------------------
+    # COMPANY OVERVIEW
+    # ------------------------------------------
+
+    st.markdown("### Company Overview")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.metric(
+            "Company",
+            selected_company["title"]
+        )
+
+    with col2:
+        st.metric(
+            "Ticker",
+            selected_company["ticker"]
+        )
+
+    with col3:
+        st.metric(
+            "Filing Date",
+            filing.get("filing_date", "N/A")
+        )
+
+    st.caption(
+        f"Financial year end: {filing.get('report_date', 'N/A')}"
+    )
 
     st.divider()
 
-    st.markdown(
-        f"## {selected_company['title']}"
-    )
+    # ------------------------------------------
+    # FINANCIAL RATIOS
+    # ------------------------------------------
+
+    st.markdown("# Financial Ratios")
 
     st.caption(
-        f"Ticker: {selected_company['ticker']}"
+        "Calculated from extracted SEC financial statement figures. "
+        "Closing balance sheet figures are used rather than averages."
     )
 
-    if st.button(
-        "Generate Financial Dashboard",
-        type="primary"
-    ):
+    display_ratios(
+        balance_sheet,
+        income_statement
+    )
 
-        cik = str(
-            selected_company["cik_str"]
-        ).zfill(10)
+    st.divider()
 
-        with st.spinner(
-            "Retrieving SEC filing and building financial dashboard..."
-        ):
+    # ------------------------------------------
+    # FINANCIAL STATEMENTS SIDE BY SIDE
+    # ------------------------------------------
 
-            try:
+    st.markdown("# Financial Statements")
 
-                filing = get_latest_10k(cik)
+    balance_column, income_column = st.columns(2)
 
-                company_facts = get_company_facts(cik)
+    with balance_column:
 
-                balance_sheet = build_balance_sheet(
-                    company_facts,
-                    filing
-                )
+        st.markdown("### Balance Sheet")
 
-                income_statement = build_income_statement(
-                    company_facts,
-                    filing
-                )
-
-            except Exception as e:
-
-                st.error(
-                    f"An error occurred while analysing the company: {e}"
-                )
-
-                st.stop()
-
-        st.success("Financial dashboard generated successfully.")
-
-        # ------------------------------------------
-        # COMPANY OVERVIEW
-        # ------------------------------------------
-
-        st.markdown("### Company Overview")
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            st.metric(
-                "Company",
-                selected_company["title"]
-            )
-
-        with col2:
-            st.metric(
-                "Ticker",
-                selected_company["ticker"]
-            )
-
-        with col3:
-            st.metric(
-                "Filing Date",
-                filing.get("filing_date", "N/A")
-            )
-
-        st.caption(
-            f"Financial year end: {filing.get('report_date', 'N/A')}"
-        )
-
-        st.divider()
-
-        # ------------------------------------------
-        # FINANCIAL RATIOS
-        # ------------------------------------------
-
-        st.markdown("# Financial Ratios")
-
-        st.caption(
-            "Calculated from extracted SEC financial statement figures. "
-            "Closing balance sheet figures are used rather than averages."
-        )
-
-        display_ratios(
-            balance_sheet,
-            income_statement
-        )
-
-        st.divider()
-
-        # ------------------------------------------
-        # FINANCIAL STATEMENTS SIDE BY SIDE
-        # ------------------------------------------
-
-        st.markdown("# Financial Statements")
-
-        balance_column, income_column = st.columns(2)
-
-        with balance_column:
-
-            st.markdown("### Balance Sheet")
-
-            display_balance_sheet(
-                balance_sheet
-            )
-
-        with income_column:
-
-            st.markdown("### Income Statement")
-
-            display_income_statement(
-                income_statement
-            )
-
-        st.divider()
-
-        # ------------------------------------------
-        # VALIDATION
-        # ------------------------------------------
-
-        st.markdown("# Balance Sheet Validation")
-
-        validation = validate_balance_sheet(
+        display_balance_sheet(
             balance_sheet
         )
 
-        st.write(validation)
+    with income_column:
 
-        # ------------------------------------------
-        # SOURCE
-        # ------------------------------------------
+        st.markdown("### Income Statement")
 
-        st.divider()
-
-        st.caption(
-            "Source: SEC EDGAR Company Facts and latest annual Form 10-K."
+        display_income_statement(
+            income_statement
         )
+
+    st.divider()
+
+    # ------------------------------------------
+    # VALIDATION
+    # ------------------------------------------
+
+    st.markdown("# Balance Sheet Validation")
+
+    validation = validate_balance_sheet(
+        balance_sheet
+    )
+
+    st.write(validation)
+
+    # ------------------------------------------
+    # SOURCE
+    # ------------------------------------------
+
+    st.divider()
+
+    st.caption(
+        "Source: SEC EDGAR Company Facts and latest annual Form 10-K."
+    )
