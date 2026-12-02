@@ -10,12 +10,12 @@ from sec_data import (
 
 from financial_analysis import (
     build_balance_sheet,
-    build_income_statement
+    build_income_statement,
+    validate_balance_sheet
 )
 
-
 # --------------------------------------------------
-# PAGE SETUP
+# PAGE SETTINGS
 # --------------------------------------------------
 
 st.set_page_config(
@@ -28,13 +28,13 @@ st.title("📊 FinAnalyzer")
 st.subheader("Financial Statement Analyser")
 
 st.write(
-    "Search for a US-listed company to retrieve "
-    "its latest annual financial statements."
+    "Search for a US-listed company to retrieve its latest "
+    "annual financial statements."
 )
 
 
 # --------------------------------------------------
-# COMPANY SEARCH
+# LOAD COMPANY DIRECTORY
 # --------------------------------------------------
 
 @st.cache_data(ttl=86400)
@@ -52,6 +52,10 @@ except Exception as e:
     st.stop()
 
 
+# --------------------------------------------------
+# COMPANY SEARCH
+# --------------------------------------------------
+
 company_search = st.text_input(
     "Search by company name or ticker",
     placeholder="Try Apple or AAPL"
@@ -63,7 +67,6 @@ if company_search.strip():
 
     query = company_search.strip().upper()
 
-    # First look for an exact ticker match
     exact_ticker = [
         company for company in companies
         if company["ticker"].upper() == query
@@ -75,7 +78,6 @@ if company_search.strip():
 
     else:
 
-        # Otherwise search company names
         matching_companies = [
             company for company in companies
             if query in company["title"].upper()
@@ -101,8 +103,50 @@ if company_search.strip():
             selected_company = options[selected_option]
 
         else:
-
             st.warning("No matching company found.")
+
+
+# --------------------------------------------------
+# FORMAT FINANCIAL STATEMENTS
+# --------------------------------------------------
+
+def format_statement(data):
+
+    if data.empty:
+        return data
+
+    display = data.copy()
+
+    def format_value(row):
+
+        value = row["Value"]
+        unit = row["Unit"]
+
+        if unit == "USD":
+            return f"${value / 1_000_000_000:,.3f}bn"
+
+        elif "share" in unit.lower():
+
+            if "usd" in unit.lower():
+                return f"${value:,.2f}"
+
+            return f"{value:,.0f}"
+
+        else:
+            return f"{value:,.2f} {unit}"
+
+    display["Reported Value"] = display.apply(
+        format_value,
+        axis=1
+    )
+
+    return display[
+        [
+            "Financial Statement Item",
+            "Reported Value",
+            "XBRL Tag"
+        ]
+    ]
 
 
 # --------------------------------------------------
@@ -143,9 +187,9 @@ if st.button(
                 filing
             )
 
-        # --------------------------------------------------
+        # ------------------------------------------
         # COMPANY INFORMATION
-        # --------------------------------------------------
+        # ------------------------------------------
 
         company_name = company_facts.get(
             "entityName",
@@ -175,56 +219,12 @@ if st.button(
 
         st.divider()
 
-        # --------------------------------------------------
-        # FORMAT FINANCIAL STATEMENT VALUES
-        # --------------------------------------------------
-
-        def format_statement(data):
-
-            if data.empty:
-                return data
-
-            display = data.copy()
-
-            def format_value(row):
-
-                value = row["Value"]
-                unit = row["Unit"]
-
-                if unit == "USD":
-
-                    return f"${value / 1_000_000_000:,.3f}bn"
-
-                elif "share" in unit.lower():
-
-                    return f"${value:,.2f}" if "usd" in unit.lower() else f"{value:,.0f}"
-
-                else:
-
-                    return f"{value:,.2f} {unit}"
-
-            display["Reported Value"] = display.apply(
-                format_value,
-                axis=1
-            )
-
-            return display[
-                [
-                    "Financial Statement Item",
-                    "Reported Value",
-                    "XBRL Tag"
-                ]
-            ]
-
-        # --------------------------------------------------
-        # DISPLAY FINANCIAL STATEMENTS
-        # --------------------------------------------------
+        # ------------------------------------------
+        # FINANCIAL STATEMENTS
+        # ------------------------------------------
 
         balance_tab, income_tab = st.tabs(
-            [
-                "Balance Sheet",
-                "Income Statement"
-            ]
+            ["Balance Sheet", "Income Statement"]
         )
 
         with balance_tab:
@@ -279,6 +279,60 @@ if st.button(
                     f"{len(income_statement)} financial statement items found."
                 )
 
+        # ------------------------------------------
+        # BALANCE SHEET VALIDATION
+        # ------------------------------------------
+
+        st.divider()
+
+        st.subheader("Balance Sheet Validation")
+
+        st.write(
+            "FinAnalyzer checks whether the reported balance sheet "
+            "figures satisfy key accounting relationships."
+        )
+
+        validation = validate_balance_sheet(balance_sheet)
+
+        if validation.empty:
+
+            st.warning(
+                "Unable to perform balance sheet validation."
+            )
+
+        else:
+
+            for _, check in validation.iterrows():
+
+                status = check["Status"]
+                check_name = check["Accounting Check"]
+                calculation = check["Calculation"]
+
+                if status == "PASS":
+
+                    st.success(
+                        f"✓ {check_name}: {calculation}"
+                    )
+
+                elif status == "CHECK":
+
+                    difference = check["Difference"]
+
+                    st.warning(
+                        f"Check {check_name}: {calculation} "
+                        f"— Difference: ${difference:,.0f}"
+                    )
+
+                else:
+
+                    st.info(
+                        f"{check_name}: Not enough reported figures to test."
+                    )
+
+        # ------------------------------------------
+        # SOURCE
+        # ------------------------------------------
+
         st.divider()
 
         st.caption(
@@ -289,5 +343,4 @@ if st.button(
     except Exception as e:
 
         st.error("Unable to analyse this company.")
-
         st.exception(e)
