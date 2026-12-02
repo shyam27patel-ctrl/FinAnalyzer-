@@ -21,8 +21,8 @@ from financial_analysis import (
 # ==================================================
 
 st.set_page_config(
-    page_title="FinAnalyzer",
-    page_icon="📊",
+    page_title="FinAnalyzer | Sherlock Loans",
+    page_icon="sherlock_loans_logo.png",
     layout="wide"
 )
 
@@ -34,6 +34,135 @@ if "selected_company" not in st.session_state:
 
 if "generate_dashboard" not in st.session_state:
     st.session_state.generate_dashboard = False
+
+
+# ==================================================
+# WEBSITE DESIGN
+# ==================================================
+
+st.markdown("""
+<style>
+.stApp {
+    background-color: #071d30;
+    color: #ffffff;
+}
+
+.block-container {
+    max-width: 1450px;
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+}
+
+h1, h2, h3, h4 {
+    color: #ffffff;
+}
+
+p, label, .stCaption {
+    color: #e4edf5;
+}
+
+hr {
+    border-color: #426482;
+}
+
+.hero-eyebrow {
+    color: #70c5f5;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    margin-bottom: 18px;
+}
+
+.hero-title {
+    color: #ffffff;
+    font-size: clamp(30px, 3.5vw, 48px);
+    font-weight: 800;
+    line-height: 1.15;
+    margin-bottom: 22px;
+}
+
+.hero-blue {
+    color: #70c5f5;
+}
+
+.hero-description {
+    color: #e4edf5;
+    font-size: 19px;
+    line-height: 1.5;
+}
+
+.feature-card {
+    background: #102f4b;
+    border: 1px solid #426482;
+    border-radius: 15px;
+    padding: 24px;
+    min-height: 160px;
+    height: 100%;
+}
+
+.feature-card h3 {
+    color: #ffffff;
+    font-size: 21px;
+    margin-bottom: 12px;
+}
+
+.feature-card p {
+    color: #e4edf5;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.brand-name {
+    color: #ffffff;
+    font-size: 38px;
+    font-weight: 800;
+    margin-top: 8px;
+}
+
+.brand-blue {
+    color: #70c5f5;
+}
+
+.brand-tagline {
+    color: #d5e2ed;
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-align: right;
+    padding-top: 18px;
+}
+
+div.stButton > button {
+    background-color: #147ac4;
+    color: white;
+    border: 1px solid #70c5f5;
+    border-radius: 12px;
+    min-height: 48px;
+    font-weight: bold;
+}
+
+div.stButton > button:hover {
+    background-color: #2196e0;
+    color: white;
+    border-color: #ffffff;
+}
+
+div[data-testid="stTextInput"] input {
+    border-radius: 10px;
+}
+
+div[data-testid="stMetric"] {
+    background-color: #102f4b;
+    padding: 15px;
+    border-radius: 12px;
+}
+
+div[data-testid="stDataFrame"] {
+    background-color: white;
+    border-radius: 8px;
+}
+
+</style>
+""", unsafe_allow_html=True)
 
 
 # ==================================================
@@ -112,76 +241,73 @@ companies_df["title"] = companies_df["title"].astype(str)
 
 if not st.session_state.show_dashboard:
 
-    # BRANDING
+    # HEADER AND LOGO
 
-    st.html("""
-    <div style="
-        padding: 12px 0 20px 0;
-        border-bottom: 1px solid #444444;
-        margin-bottom: 35px;
-    ">
-        <span style="
-            font-size: 30px;
-            font-weight: 700;
-        ">
-            📊 FinAnalyzer
-        </span>
+    logo_col, name_col, tagline_col = st.columns(
+        [0.8, 3, 2]
+    )
 
-        <span style="
-            float: right;
-            font-size: 14px;
-            padding-top: 12px;
-            color: #999999;
-        ">
+    with logo_col:
+        st.image(
+            "sherlock_loans_logo.png",
+            width=95
+        )
+
+    with name_col:
+        st.markdown("""
+        <div class="brand-name">
+            Fin<span class="brand-blue">Analyzer</span>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with tagline_col:
+        st.markdown("""
+        <div class="brand-tagline">
             FINANCIAL ANALYSIS PLATFORM
-        </span>
-    </div>
-    """)
+        </div>
+        """, unsafe_allow_html=True)
 
-    # MAIN HERO BANNER
+    st.markdown(
+        "<hr>",
+        unsafe_allow_html=True
+    )
 
-    st.html("""
-    <div style="
-        background: linear-gradient(120deg, #10243A, #1D405B);
-        padding: 55px 45px;
-        border-radius: 14px;
-        margin-bottom: 30px;
-    ">
+    # MAIN HERO SECTION
 
-        <div style="
-            color: #80C7FF;
-            font-size: 14px;
-            font-weight: 600;
-            letter-spacing: 2px;
-            margin-bottom: 18px;
-        ">
+    hero_text, hero_image = st.columns(
+        [1.15, 1],
+        gap="large"
+    )
+
+    with hero_text:
+
+        st.markdown("""
+        <div class="hero-eyebrow">
             YOUR FINANCIAL ANALYSIS TOOL
         </div>
 
-        <div style="
-            color: white;
-            font-size: 42px;
-            font-weight: 700;
-            line-height: 1.2;
-            margin-bottom: 18px;
-        ">
+        <div class="hero-title">
             Understand the numbers.<br>
-            Analyse the business.
+            <span class="hero-blue">
+                Analyse the business.
+            </span>
         </div>
 
-        <div style="
-            color: #D5E2ED;
-            font-size: 18px;
-            max-width: 700px;
-            line-height: 1.6;
-        ">
+        <div class="hero-description">
             Explore company financial statements and calculate
             key financial ratios using information from official
             SEC filings.
         </div>
+        """, unsafe_allow_html=True)
 
-    </div>
-    """)
+    with hero_image:
+
+        st.image(
+            "sherlock_loans_hero.png",
+            use_container_width=True
+        )
+
+    st.markdown("---")
 
     # COMPANY SEARCH
 
@@ -193,7 +319,7 @@ if not st.session_state.show_dashboard:
 
     search_term = st.text_input(
         "Company search",
-        placeholder="For example: Apple or AAPL",
+        placeholder="Search for a company (e.g. Apple or AAPL)",
         label_visibility="collapsed"
     )
 
@@ -247,7 +373,7 @@ if not st.session_state.show_dashboard:
         )
 
         if st.button(
-            "📊 Generate Financial Dashboard",
+            "Analyse Company →",
             type="primary",
             use_container_width=True
         ):
@@ -260,10 +386,10 @@ if not st.session_state.show_dashboard:
     else:
 
         st.info(
-            "Search for a company to generate its financial dashboard."
+            "Enter a company name or ticker symbol to get started."
         )
 
-    st.divider()
+    st.markdown("---")
 
     # FEATURES
 
@@ -272,37 +398,53 @@ if not st.session_state.show_dashboard:
     feature1, feature2, feature3 = st.columns(3)
 
     with feature1:
-
-        st.markdown("### 📑 Financial Statements")
-
-        st.write(
-            "Explore company balance sheets and income statements "
-            "to understand financial position and performance."
-        )
+        st.markdown("""
+        <div class="feature-card">
+            <h3>▤ Financial Statements</h3>
+            <p>
+                Explore company balance sheets and income
+                statements to understand financial position
+                and performance.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
 
     with feature2:
-
-        st.markdown("### 📈 Financial Ratios")
-
-        st.write(
-            "Calculate 12 financial ratios across liquidity, "
-            "profitability, efficiency and solvency."
-        )
+        st.markdown("""
+        <div class="feature-card">
+            <h3>▥ Financial Ratios</h3>
+            <p>
+                Calculate 12 key financial ratios across
+                liquidity, profitability, efficiency and solvency.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
 
     with feature3:
+        st.markdown("""
+        <div class="feature-card">
+            <h3>▥ SEC Filings</h3>
+            <p>
+                Use official company financial information
+                sourced from SEC EDGAR filings.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
 
-        st.markdown("### 🏛️ SEC Filings")
+    st.markdown("---")
 
-        st.write(
-            "Use company financial information sourced from "
-            "SEC EDGAR filings."
+    footer_col1, footer_col2 = st.columns([1, 3])
+
+    with footer_col1:
+        st.image(
+            "sherlock_loans_logo.png",
+            width=65
         )
 
-    st.divider()
-
-    st.caption(
-        "FinAnalyzer | Financial statement analysis powered by SEC data"
-    )
+    with footer_col2:
+        st.caption(
+            "FinAnalyzer | Financial statement analysis powered by SEC data"
+        )
 
     st.stop()
 
@@ -322,8 +464,17 @@ header_col1, header_col2 = st.columns([5, 1])
 
 with header_col1:
 
-    st.title("📊 FinAnalyzer")
-    st.caption("Financial Statement Analysis Dashboard")
+    logo_col, title_col = st.columns([0.7, 5])
+
+    with logo_col:
+        st.image(
+            "sherlock_loans_logo.png",
+            width=65
+        )
+
+    with title_col:
+        st.title("FinAnalyzer")
+        st.caption("Financial Statement Analysis Dashboard")
 
 with header_col2:
 
@@ -974,7 +1125,6 @@ st.caption(
     f"Ticker: {selected_company['ticker']}"
 )
 
-# The homepage button triggers the dashboard automatically.
 generate_dashboard = st.session_state.pop(
     "generate_dashboard",
     False
