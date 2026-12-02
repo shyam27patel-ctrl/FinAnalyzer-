@@ -27,12 +27,7 @@ st.set_page_config(
 )
 
 st.title("📊 FinAnalyzer")
-st.subheader("Financial Statement Analysis")
-
-st.write(
-    "Search for a company to retrieve and analyse its "
-    "latest annual financial statements from SEC filings."
-)
+st.caption("Financial Statement Analysis Dashboard")
 
 
 # ==================================================
@@ -155,7 +150,7 @@ if search_term:
 
 
 # ==================================================
-# VALUE FORMATTING
+# FORMATTING FUNCTIONS
 # ==================================================
 
 def format_value(value, unit):
@@ -181,10 +176,6 @@ def format_value(value, unit):
     else:
         return f"{value:,.2f}"
 
-
-# ==================================================
-# BOLD FORMATTING
-# ==================================================
 
 def bold_totals(row):
 
@@ -232,7 +223,7 @@ def display_section(title, data):
     if data.empty:
         return
 
-    st.markdown(f"### {title}")
+    st.markdown(f"#### {title}")
 
     display = data.copy()
 
@@ -264,12 +255,10 @@ def display_section(title, data):
 
 
 # ==================================================
-# BALANCE SHEET DISPLAY
+# BALANCE SHEET
 # ==================================================
 
 def display_balance_sheet(balance_sheet):
-
-    st.markdown("## Balance Sheet")
 
     category_groups = [
 
@@ -332,12 +321,10 @@ def display_balance_sheet(balance_sheet):
 
 
 # ==================================================
-# INCOME STATEMENT DISPLAY
+# INCOME STATEMENT
 # ==================================================
 
 def display_income_statement(income_statement):
-
-    st.markdown("## Income Statement")
 
     sections = [
 
@@ -432,7 +419,6 @@ def get_fact_value(data, candidate_tags, candidate_labels=None):
     if data.empty:
         return None
 
-    # Find using the XBRL tag first
     if "XBRL Tag" in data.columns:
 
         for candidate in candidate_tags:
@@ -444,12 +430,12 @@ def get_fact_value(data, candidate_tags, candidate_labels=None):
                 actual = normalize_text(row["XBRL Tag"])
 
                 if actual == target or actual.endswith(target):
+
                     try:
                         return float(row["Value"])
                     except (ValueError, TypeError):
                         pass
 
-    # Fall back to the displayed financial statement label
     if "Financial Statement Item" in data.columns:
 
         for candidate in candidate_labels:
@@ -488,8 +474,6 @@ def safe_divide(numerator, denominator):
 # ==================================================
 
 def calculate_ratios(balance_sheet, income_statement):
-
-    # Balance sheet figures
 
     current_assets = get_fact_value(
         balance_sheet,
@@ -573,8 +557,6 @@ def calculate_ratios(balance_sheet, income_statement):
         ]
     )
 
-    # Income statement figures
-
     revenue = get_fact_value(
         income_statement,
         [
@@ -613,11 +595,9 @@ def calculate_ratios(balance_sheet, income_statement):
         ["Net Income"]
     )
 
-    # If gross profit is not separately available, calculate it
     if gross_profit is None and revenue is not None and cost_of_revenue is not None:
         gross_profit = revenue - cost_of_revenue
 
-    # Quick ratio components
     quick_assets = None
 
     if (
@@ -631,22 +611,17 @@ def calculate_ratios(balance_sheet, income_statement):
             + receivables
         )
 
-    # Cash ratio components
     cash_assets = None
 
     if cash is not None and marketable_securities is not None:
         cash_assets = cash + marketable_securities
 
-    # Calculate all ratios
     ratios = [
 
         {
             "Category": "Liquidity",
             "Ratio": "Current Ratio",
-            "Value": safe_divide(
-                current_assets,
-                current_liabilities
-            ),
+            "Value": safe_divide(current_assets, current_liabilities),
             "Format": "x",
             "Formula": "Current Assets ÷ Current Liabilities"
         },
@@ -654,32 +629,23 @@ def calculate_ratios(balance_sheet, income_statement):
         {
             "Category": "Liquidity",
             "Ratio": "Quick Ratio",
-            "Value": safe_divide(
-                quick_assets,
-                current_liabilities
-            ),
+            "Value": safe_divide(quick_assets, current_liabilities),
             "Format": "x",
-            "Formula": "(Cash + Marketable Securities + Receivables) ÷ Current Liabilities"
+            "Formula": "(Cash + Securities + Receivables) ÷ Current Liabilities"
         },
 
         {
             "Category": "Liquidity",
             "Ratio": "Cash Ratio",
-            "Value": safe_divide(
-                cash_assets,
-                current_liabilities
-            ),
+            "Value": safe_divide(cash_assets, current_liabilities),
             "Format": "x",
-            "Formula": "(Cash + Current Marketable Securities) ÷ Current Liabilities"
+            "Formula": "(Cash + Current Securities) ÷ Current Liabilities"
         },
 
         {
             "Category": "Profitability",
             "Ratio": "Gross Profit Margin",
-            "Value": safe_divide(
-                gross_profit,
-                revenue
-            ),
+            "Value": safe_divide(gross_profit, revenue),
             "Format": "%",
             "Formula": "Gross Profit ÷ Revenue"
         },
@@ -687,10 +653,7 @@ def calculate_ratios(balance_sheet, income_statement):
         {
             "Category": "Profitability",
             "Ratio": "Operating Profit Margin",
-            "Value": safe_divide(
-                operating_income,
-                revenue
-            ),
+            "Value": safe_divide(operating_income, revenue),
             "Format": "%",
             "Formula": "Operating Income ÷ Revenue"
         },
@@ -698,10 +661,7 @@ def calculate_ratios(balance_sheet, income_statement):
         {
             "Category": "Profitability",
             "Ratio": "Net Profit Margin",
-            "Value": safe_divide(
-                net_income,
-                revenue
-            ),
+            "Value": safe_divide(net_income, revenue),
             "Format": "%",
             "Formula": "Net Income ÷ Revenue"
         },
@@ -709,10 +669,7 @@ def calculate_ratios(balance_sheet, income_statement):
         {
             "Category": "Profitability",
             "Ratio": "Return on Assets (ROA)",
-            "Value": safe_divide(
-                net_income,
-                total_assets
-            ),
+            "Value": safe_divide(net_income, total_assets),
             "Format": "%",
             "Formula": "Net Income ÷ Total Assets"
         },
@@ -720,10 +677,7 @@ def calculate_ratios(balance_sheet, income_statement):
         {
             "Category": "Profitability",
             "Ratio": "Return on Equity (ROE)",
-            "Value": safe_divide(
-                net_income,
-                equity
-            ),
+            "Value": safe_divide(net_income, equity),
             "Format": "%",
             "Formula": "Net Income ÷ Shareholders' Equity"
         },
@@ -731,10 +685,7 @@ def calculate_ratios(balance_sheet, income_statement):
         {
             "Category": "Efficiency",
             "Ratio": "Total Asset Turnover",
-            "Value": safe_divide(
-                revenue,
-                total_assets
-            ),
+            "Value": safe_divide(revenue, total_assets),
             "Format": "x",
             "Formula": "Revenue ÷ Total Assets"
         },
@@ -742,10 +693,7 @@ def calculate_ratios(balance_sheet, income_statement):
         {
             "Category": "Efficiency",
             "Ratio": "Inventory Turnover",
-            "Value": safe_divide(
-                cost_of_revenue,
-                inventory
-            ),
+            "Value": safe_divide(cost_of_revenue, inventory),
             "Format": "x",
             "Formula": "Cost of Revenue ÷ Inventory"
         },
@@ -753,10 +701,7 @@ def calculate_ratios(balance_sheet, income_statement):
         {
             "Category": "Solvency",
             "Ratio": "Liabilities-to-Equity",
-            "Value": safe_divide(
-                total_liabilities,
-                equity
-            ),
+            "Value": safe_divide(total_liabilities, equity),
             "Format": "x",
             "Formula": "Total Liabilities ÷ Shareholders' Equity"
         },
@@ -764,10 +709,7 @@ def calculate_ratios(balance_sheet, income_statement):
         {
             "Category": "Solvency",
             "Ratio": "Liabilities-to-Assets",
-            "Value": safe_divide(
-                total_liabilities,
-                total_assets
-            ),
+            "Value": safe_divide(total_liabilities, total_assets),
             "Format": "%",
             "Formula": "Total Liabilities ÷ Total Assets"
         }
@@ -778,18 +720,10 @@ def calculate_ratios(balance_sheet, income_statement):
 
 
 # ==================================================
-# DISPLAY FINANCIAL RATIOS
+# RATIO DASHBOARD DISPLAY
 # ==================================================
 
 def display_ratios(balance_sheet, income_statement):
-
-    st.markdown("## Financial Ratios")
-
-    st.caption(
-        "Ratios are calculated using figures extracted from "
-        "the latest annual SEC filing. Closing balance sheet "
-        "figures are used rather than average balances."
-    )
 
     ratios = calculate_ratios(
         balance_sheet,
@@ -805,7 +739,7 @@ def display_ratios(balance_sheet, income_statement):
 
     for category in categories:
 
-        st.markdown(f"### {category}")
+        st.markdown(f"#### {category}")
 
         category_data = ratios[
             ratios["Category"] == category
@@ -822,15 +756,12 @@ def display_ratios(balance_sheet, income_statement):
                 value = ratio["Value"]
 
                 if pd.isna(value):
-
                     display_value = "Unavailable"
 
                 elif ratio["Format"] == "%":
-
                     display_value = f"{value * 100:.2f}%"
 
                 else:
-
                     display_value = f"{value:.2f}x"
 
                 st.metric(
@@ -842,10 +773,7 @@ def display_ratios(balance_sheet, income_statement):
                     f"Formula: {ratio['Formula']}"
                 )
 
-        st.divider()
-
-    # Full ratio table
-    st.markdown("### Ratio Summary")
+    st.markdown("#### Complete Ratio Summary")
 
     summary = ratios.copy()
 
@@ -877,25 +805,23 @@ def display_ratios(balance_sheet, income_statement):
 
 
 # ==================================================
-# ANALYSE COMPANY
+# MAIN DASHBOARD
 # ==================================================
 
 if selected_company:
 
     st.divider()
 
-    st.markdown("### Selected Company")
-
-    st.write(
-        f"**Company:** {selected_company['title']}"
+    st.markdown(
+        f"## {selected_company['title']}"
     )
 
-    st.write(
-        f"**Ticker:** {selected_company['ticker']}"
+    st.caption(
+        f"Ticker: {selected_company['ticker']}"
     )
 
     if st.button(
-        "Analyse Company",
+        "Generate Financial Dashboard",
         type="primary"
     ):
 
@@ -904,7 +830,7 @@ if selected_company:
         ).zfill(10)
 
         with st.spinner(
-            "Retrieving SEC filing and financial statements..."
+            "Retrieving SEC filing and building financial dashboard..."
         ):
 
             try:
@@ -931,15 +857,13 @@ if selected_company:
 
                 st.stop()
 
+        st.success("Financial dashboard generated successfully.")
+
         # ------------------------------------------
-        # COMPANY INFORMATION
+        # COMPANY OVERVIEW
         # ------------------------------------------
 
-        st.success(
-            "Financial statements retrieved successfully."
-        )
-
-        st.markdown("## Company Information")
+        st.markdown("### Company Overview")
 
         col1, col2, col3 = st.columns(3)
 
@@ -962,48 +886,60 @@ if selected_company:
             )
 
         st.caption(
-            f"Financial year end: "
-            f"{filing.get('report_date', 'N/A')}"
+            f"Financial year end: {filing.get('report_date', 'N/A')}"
         )
 
+        st.divider()
+
         # ------------------------------------------
-        # THREE MAIN TABS
+        # FINANCIAL RATIOS
         # ------------------------------------------
 
-        balance_tab, income_tab, ratios_tab = st.tabs(
-            [
-                "Balance Sheet",
-                "Income Statement",
-                "Financial Ratios"
-            ]
+        st.markdown("# Financial Ratios")
+
+        st.caption(
+            "Calculated from extracted SEC financial statement figures. "
+            "Closing balance sheet figures are used rather than averages."
         )
 
-        with balance_tab:
+        display_ratios(
+            balance_sheet,
+            income_statement
+        )
+
+        st.divider()
+
+        # ------------------------------------------
+        # FINANCIAL STATEMENTS SIDE BY SIDE
+        # ------------------------------------------
+
+        st.markdown("# Financial Statements")
+
+        balance_column, income_column = st.columns(2)
+
+        with balance_column:
+
+            st.markdown("### Balance Sheet")
 
             display_balance_sheet(
                 balance_sheet
             )
 
-        with income_tab:
+        with income_column:
+
+            st.markdown("### Income Statement")
 
             display_income_statement(
                 income_statement
             )
 
-        with ratios_tab:
-
-            display_ratios(
-                balance_sheet,
-                income_statement
-            )
-
-        # ------------------------------------------
-        # BALANCE SHEET VALIDATION
-        # ------------------------------------------
-
         st.divider()
 
-        st.markdown("## Balance Sheet Validation")
+        # ------------------------------------------
+        # VALIDATION
+        # ------------------------------------------
+
+        st.markdown("# Balance Sheet Validation")
 
         validation = validate_balance_sheet(
             balance_sheet
