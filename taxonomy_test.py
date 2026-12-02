@@ -15,6 +15,8 @@ from financial_analysis import (
     build_income_statement
 )
 
+from financial_summary import build_headline_metrics
+
 from historical_performance import (
     display_historical_performance
 )
@@ -37,7 +39,8 @@ for key, default in {
     "balance_sheet": None,
     "income_statement": None,
     "filing": None,
-    "company_facts": None
+    "company_facts": None,
+    "headline_metrics": None
 }.items():
 
     if key not in st.session_state:
@@ -538,6 +541,7 @@ if not st.session_state.show_dashboard:
             st.session_state.income_statement = None
             st.session_state.filing = None
             st.session_state.company_facts = None
+            st.session_state.headline_metrics = None
 
             st.rerun()
 
@@ -638,6 +642,7 @@ with header_col2:
         st.session_state.income_statement = None
         st.session_state.filing = None
         st.session_state.company_facts = None
+        st.session_state.headline_metrics = None
 
         st.rerun()
 
@@ -797,7 +802,6 @@ def display_balance_sheet(balance_sheet):
         "They are not calculated estimates."
     )
 
-    # Display reported totals first.
     if "Category" in balance_sheet.columns:
 
         totals_data = balance_sheet[
@@ -817,28 +821,12 @@ def display_balance_sheet(balance_sheet):
             show_classification=True
         )
 
-    # Display the main balance sheet sections.
     category_groups = [
-        (
-            "Current Assets",
-            ["Current Assets"]
-        ),
-        (
-            "Non-Current Assets",
-            ["Noncurrent Assets", "Non-Current Assets"]
-        ),
-        (
-            "Current Liabilities",
-            ["Current Liabilities"]
-        ),
-        (
-            "Non-Current Liabilities",
-            ["Noncurrent Liabilities", "Non-Current Liabilities"]
-        ),
-        (
-            "Shareholders' Equity",
-            ["Equity", "Stockholders' Equity"]
-        )
+        ("Current Assets", ["Current Assets"]),
+        ("Non-Current Assets", ["Noncurrent Assets", "Non-Current Assets"]),
+        ("Current Liabilities", ["Current Liabilities"]),
+        ("Non-Current Liabilities", ["Noncurrent Liabilities", "Non-Current Liabilities"]),
+        ("Shareholders' Equity", ["Equity", "Stockholders' Equity"])
     ]
 
     displayed_categories = [
@@ -865,8 +853,6 @@ def display_balance_sheet(balance_sheet):
                 [category.lower() for category in categories]
             )
 
-    # Display any additional categories rather than silently
-    # removing information that may be relevant for a company.
     remaining_data = balance_sheet[
         ~balance_sheet["Category"].astype(str).str.lower().isin(
             displayed_categories
@@ -1098,7 +1084,12 @@ def calculate_ratios(balance_sheet, income_statement):
 
     equity = get_fact_value(
         balance_sheet,
-        ["StockholdersEquity"],
+        [
+            "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+            "StockholdersEquity",
+            "PartnersCapital",
+            "MembersEquity"
+        ],
         [
             "Total Stockholders' Equity",
             "Total Stockholders’ Equity",
@@ -1494,6 +1485,8 @@ IMPORTANT DATA RULES
 - Check the Unit column before interpreting financial values.
 - Do not confuse raw USD figures with billions of USD.
 - Do not assume missing figures are zero.
+- If a supplied figure is calculated rather than reported,
+  clearly describe it as calculated.
 - If the user asks about another company, explain that this
   dashboard currently contains data for the selected company.
 - If the supplied data does not support an answer, say so.
@@ -1516,51 +1509,13 @@ MATHEMATICAL FORMATTING - IMPORTANT
 
 - Always format standalone mathematical equations using
   LaTeX display math with $$ at the beginning and end.
-- For example:
-
-  $$\\text{{Liabilities-to-Assets Ratio}} =
-  \\frac{{\\text{{Total Liabilities}}}}{{\\text{{Total Assets}}}}
-  \\times 100$$
-
 - Use single dollar signs for short inline mathematical
-  expressions, for example $200 / 400 = 0.5$.
+  expressions.
 - NEVER wrap a mathematical equation in ordinary square brackets.
-- NEVER output raw LaTeX commands such as \\frac or \\text
-  without mathematical delimiters.
+- NEVER output raw LaTeX commands without mathematical delimiters.
 - Do not put mathematical equations inside code blocks.
 - Make sure every opening mathematical delimiter has a
   corresponding closing delimiter.
-- For percentage ratios, explain the result as a percentage.
-- For ratios expressed in times, use the x suffix.
-- Keep the explanatory text outside the equation delimiters.
-- If showing a calculation, display the formula first and
-  then the calculation using the same mathematical formatting.
-
-EXAMPLE OF CORRECT FORMATTING
-
-The Liabilities-to-Assets Ratio measures the proportion of
-a company's assets financed by liabilities.
-
-$$
-\\text{{Liabilities-to-Assets Ratio}} =
-\\frac{{\\text{{Total Liabilities}}}}{{\\text{{Total Assets}}}}
-\\times 100
-$$
-
-If liabilities are $200 billion and assets are $400 billion:
-
-$$
-\\frac{{200}}{{400}} \\times 100 = 50\\%
-$$
-
-This means 50% of the company's assets are financed by liabilities.
-
-EXAMPLE OF INCORRECT FORMATTING
-
-[ \\text{{Liabilities-to-Assets Ratio}} =
-\\frac{{\\text{{Total Liabilities}}}}{{\\text{{Total Assets}}}} ]
-
-Do not use this square-bracket format.
 
 SELECTED COMPANY DATA
 
@@ -1731,6 +1686,117 @@ def display_sherlock_chat(
 
 
 # ==================================================
+# HEADLINE FINANCIAL METRICS DISPLAY
+# ==================================================
+
+def format_overview_amount(value):
+
+    if value is None:
+        return "N/A"
+
+    try:
+        value = float(value)
+    except (ValueError, TypeError):
+        return "N/A"
+
+    if pd.isna(value):
+        return "N/A"
+
+    return f"${value / 1_000_000_000:,.2f}bn"
+
+
+def display_headline_metrics(metrics):
+
+    st.markdown("### Key Financial Position")
+
+    st.caption(
+        "The three headline figures are extracted from the "
+        "selected annual filing. Reported and calculated figures "
+        "are identified separately."
+    )
+
+    metric1, metric2, metric3 = st.columns(3)
+
+    with metric1:
+
+        st.metric(
+            label="Total Assets",
+            value=format_overview_amount(
+                metrics.get("total_assets")
+            )
+        )
+
+        st.caption(
+            metrics.get("assets_source", "Unavailable")
+        )
+
+    with metric2:
+
+        st.metric(
+            label="Total Liabilities",
+            value=format_overview_amount(
+                metrics.get("total_liabilities")
+            )
+        )
+
+        st.caption(
+            metrics.get("liabilities_source", "Unavailable")
+        )
+
+    with metric3:
+
+        st.metric(
+            label="Total Equity",
+            value=format_overview_amount(
+                metrics.get("total_equity")
+            )
+        )
+
+        st.caption(
+            metrics.get("equity_source", "Unavailable")
+        )
+
+    st.markdown("#### Accounting equation check")
+
+    reconciliation_status = metrics.get(
+        "reconciliation_status",
+        "Unable to check"
+    )
+
+    difference = metrics.get(
+        "reconciliation_difference"
+    )
+
+    if reconciliation_status == "Reconciles":
+
+        st.success(
+            "The accounting equation reconciles: "
+            "Total Assets = Total Liabilities + Total Equity."
+        )
+
+    elif reconciliation_status == "Does not reconcile":
+
+        st.warning(
+            "The three figures do not reconcile within the "
+            "current tolerance. Check the source figures and filing."
+        )
+
+    else:
+
+        st.info(
+            "The accounting equation could not be checked because "
+            "one or more headline figures are unavailable."
+        )
+
+    if difference is not None:
+
+        st.caption(
+            "Difference (Assets minus Liabilities and Equity): "
+            f"{format_overview_amount(difference)}"
+        )
+
+
+# ==================================================
 # MAIN FINANCIAL DASHBOARD
 # ==================================================
 
@@ -1778,10 +1844,16 @@ if generate_dashboard:
                 filing
             )
 
+            headline_metrics = build_headline_metrics(
+                company_facts,
+                filing
+            )
+
             st.session_state.filing = filing
             st.session_state.company_facts = company_facts
             st.session_state.balance_sheet = balance_sheet
             st.session_state.income_statement = income_statement
+            st.session_state.headline_metrics = headline_metrics
 
         except Exception as e:
 
@@ -1800,12 +1872,14 @@ filing = st.session_state.filing
 balance_sheet = st.session_state.balance_sheet
 income_statement = st.session_state.income_statement
 company_facts = st.session_state.company_facts
+headline_metrics = st.session_state.headline_metrics
 
 if (
     filing is None
     or balance_sheet is None
     or income_statement is None
     or company_facts is None
+    or headline_metrics is None
 ):
 
     st.info(
@@ -1843,69 +1917,17 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-revenue = get_fact_value(
-    income_statement,
-    [
-        "RevenueFromContractWithCustomerExcludingAssessedTax",
-        "SalesRevenueNet",
-        "Revenues"
-    ],
-    [
-        "Revenue",
-        "Total Revenue",
-        "Net Sales"
-    ]
-)
 
-net_income = get_fact_value(
-    income_statement,
-    ["NetIncomeLoss"],
-    ["Net Income"]
-)
+# ==================================================
+# THREE MAIN FINANCIAL FIGURES
+# ==================================================
 
-total_assets = get_fact_value(
-    balance_sheet,
-    ["Assets"],
-    ["Total Assets"]
-)
+display_headline_metrics(headline_metrics)
 
 
-def format_overview_amount(value):
-
-    if value is None:
-        return "N/A"
-
-    try:
-        value = float(value)
-    except (ValueError, TypeError):
-        return "N/A"
-
-    if pd.isna(value):
-        return "N/A"
-
-    return f"${value / 1_000_000_000:,.2f}bn"
-
-
-metric1, metric2, metric3 = st.columns(3)
-
-with metric1:
-    st.metric(
-        label="Annual Revenue",
-        value=format_overview_amount(revenue)
-    )
-
-with metric2:
-    st.metric(
-        label="Net Income",
-        value=format_overview_amount(net_income)
-    )
-
-with metric3:
-    st.metric(
-        label="Total Assets",
-        value=format_overview_amount(total_assets)
-    )
-
+# ==================================================
+# REPORTING INFORMATION
+# ==================================================
 
 report_date = filing.get("report_date", "N/A")
 filing_date = filing.get("filing_date", "N/A")
