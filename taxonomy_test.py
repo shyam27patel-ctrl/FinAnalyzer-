@@ -891,30 +891,42 @@ def display_section(title, data, show_classification=False):
 
 
 # ==================================================
-# INCOME STATEMENT
+# INCOME STATEMENT DISPLAY
 # ==================================================
 
 def display_income_statement(income_statement):
 
+    if income_statement is None or income_statement.empty:
+        st.info("Income statement data is unavailable.")
+        return
+
     sections = [
-        ("Revenue", ["Revenue"]),
+        ("Revenue", [
+            "Revenue"
+        ]),
         ("Cost of Sales", [
             "Cost of Revenue",
             "Cost of Goods and Services Sold"
         ]),
-        ("Gross Profit", ["Gross Profit"]),
+        ("Gross Profit", [
+            "Gross Profit"
+        ]),
         ("Operating Expenses", [
             "Research and Development",
             "Selling, General and Administrative",
             "Total Operating Expenses",
             "Operating Expenses"
         ]),
-        ("Operating Income", ["Operating Income"]),
+        ("Operating Income", [
+            "Operating Income"
+        ]),
         ("Non-Operating Items", [
             "Other Income/(Expense), Net",
             "Non-Operating Income/Expense"
         ]),
-        ("Income Before Tax", ["Income Before Tax"]),
+        ("Income Before Tax", [
+            "Income Before Tax"
+        ]),
         ("Income Tax and Net Income", [
             "Income Tax Expense",
             "Net Income"
@@ -927,7 +939,16 @@ def display_income_statement(income_statement):
         ])
     ]
 
+    display_rows = []
     displayed_items = []
+
+    bold_items = [
+        "Gross Profit",
+        "Total Operating Expenses",
+        "Operating Income",
+        "Income Before Tax",
+        "Net Income"
+    ]
 
     for section_title, labels in sections:
 
@@ -937,7 +958,25 @@ def display_income_statement(income_statement):
 
         if not section_data.empty:
 
-            display_section(section_title, section_data)
+            display_rows.append({
+                "Financial Statement Item": section_title.upper(),
+                "Reported Value": "",
+                "_row_type": "section"
+            })
+
+            for _, row in section_data.iterrows():
+
+                value = format_value(
+                    row["Value"],
+                    row.get("Unit", None)
+                )
+
+                display_rows.append({
+                    "Financial Statement Item": row["Financial Statement Item"],
+                    "Reported Value": value,
+                    "_row_type": "normal"
+                })
+
             displayed_items.extend(labels)
 
     remaining_data = income_statement[
@@ -947,7 +986,77 @@ def display_income_statement(income_statement):
     ].copy()
 
     if not remaining_data.empty:
-        display_section("Other Income Statement Items", remaining_data)
+
+        display_rows.append({
+            "Financial Statement Item": "OTHER INCOME STATEMENT ITEMS",
+            "Reported Value": "",
+            "_row_type": "section"
+        })
+
+        for _, row in remaining_data.iterrows():
+
+            value = format_value(
+                row["Value"],
+                row.get("Unit", None)
+            )
+
+            display_rows.append({
+                "Financial Statement Item": row["Financial Statement Item"],
+                "Reported Value": value,
+                "_row_type": "normal"
+            })
+
+    display = pd.DataFrame(display_rows)
+
+    if display.empty:
+        st.info("No income statement items were identified.")
+        return
+
+    def style_income_statement(row):
+
+        item = str(row["Financial Statement Item"]).strip()
+
+        if row["_row_type"] == "section":
+
+            return [
+                "background-color: #e8f2fa; color: #147ac4; font-weight: bold;",
+                "background-color: #e8f2fa; color: #147ac4; font-weight: bold;"
+            ]
+
+        elif item in bold_items:
+
+            return [
+                "font-weight: bold; color: #071d30;",
+                "font-weight: bold; color: #071d30; text-align: right;"
+            ]
+
+        return [
+            "color: #071d30;",
+            "color: #071d30; text-align: right;"
+        ]
+
+    styled_display = (
+        display
+        .style
+        .apply(style_income_statement, axis=1)
+        .hide(axis="columns", subset=["_row_type"])
+    )
+
+    st.dataframe(
+        styled_display,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "Financial Statement Item": st.column_config.TextColumn(
+                label="Financial Statement Item",
+                width="large"
+            ),
+            "Reported Value": st.column_config.TextColumn(
+                label="Reported Value",
+                width="medium"
+            )
+        }
+    )
 
 
 # ==================================================
@@ -1783,8 +1892,6 @@ def display_headline_metrics(metrics):
             }
         )
 
-        # Display only the equity component and its reported value.
-        # Keep the original XBRL tag in the underlying data.
         columns_to_show = [
             column for column in [
                 "Equity Component",
