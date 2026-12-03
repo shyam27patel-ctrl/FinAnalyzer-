@@ -232,13 +232,13 @@ div[data-baseweb="popover"] input {
     -webkit-text-fill-color: #071d30 !important;
 }
 
-/* SUCCESS MESSAGES */
+/* SUCCESS MESSAGES - DARK THEME */
 
 .custom-success-message {
-    background-color: #dceaf5 !important;
-    color: #071d30 !important;
-    border: 1px solid #70c5f5;
-    border-left: 5px solid #147ac4;
+    background-color: #102f4b !important;
+    color: #e4edf5 !important;
+    border: 1px solid #426482;
+    border-left: 5px solid #70c5f5;
     border-radius: 9px;
     padding: 13px 17px;
     margin: 12px 0;
@@ -249,8 +249,8 @@ div[data-baseweb="popover"] input {
 .custom-success-message p,
 .custom-success-message span,
 .custom-success-message strong {
-    color: #071d30 !important;
-    -webkit-text-fill-color: #071d30 !important;
+    color: #e4edf5 !important;
+    -webkit-text-fill-color: #e4edf5 !important;
 }
 
 /* METRIC CARDS */
@@ -656,9 +656,18 @@ if not st.session_state.show_dashboard:
 
     if selected_company:
 
-        st.success(
-            f"Selected: {selected_company['title']} "
-            f"({selected_company['ticker']})"
+        selected_name = html.escape(
+            f"{selected_company['title']} ({selected_company['ticker']})"
+        )
+
+        st.markdown(
+            f"""
+            <div class="custom-success-message">
+                <span style="color: #70c5f5; font-size: 18px;">✓</span>
+                &nbsp; Selected: {selected_name}
+            </div>
+            """,
+            unsafe_allow_html=True
         )
 
         if st.button(
@@ -929,10 +938,6 @@ def display_income_statement(income_statement):
     </div>
     """, unsafe_allow_html=True)
 
-    # --------------------------------------------------
-    # Prepare the data
-    # --------------------------------------------------
-
     data = income_statement.copy()
 
     if "Financial Statement Item" not in data.columns:
@@ -966,10 +971,6 @@ def display_income_statement(income_statement):
             row.get("Value"),
             row.get("Unit")
         )
-
-    # --------------------------------------------------
-    # Key financial figures
-    # --------------------------------------------------
 
     revenue_row = find_item([
         "Revenue",
@@ -1010,10 +1011,6 @@ def display_income_statement(income_statement):
             )
 
     st.markdown("---")
-
-    # --------------------------------------------------
-    # Income statement sections
-    # --------------------------------------------------
 
     sections = [
         (
@@ -1181,10 +1178,6 @@ def display_income_statement(income_statement):
             )
 
             st.markdown("")
-
-    # --------------------------------------------------
-    # Display any remaining income statement items
-    # --------------------------------------------------
 
     remaining_rows = []
 
