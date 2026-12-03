@@ -679,7 +679,7 @@ if not st.session_state.show_dashboard:
         <div class="feature-card">
             <h3>▥ Financial Ratios</h3>
             <p>
-                Calculate 11 key financial ratios across
+                Calculate 10 key financial ratios across
                 liquidity, profitability, efficiency and solvency.
             </p>
         </div>
@@ -1174,13 +1174,6 @@ def calculate_ratios(balance_sheet, income_statement):
             "Value": safe_divide(net_income, total_assets),
             "Format": "%",
             "Formula": "Net Income ÷ Total Assets"
-        },
-        {
-            "Category": "Profitability",
-            "Ratio": "Return on Equity (ROE)",
-            "Value": safe_divide(net_income, equity),
-            "Format": "%",
-            "Formula": "Net Income ÷ Shareholders' Equity"
         },
         {
             "Category": "Efficiency",
@@ -2036,7 +2029,7 @@ with ratio_tab:
     st.markdown("# Financial Ratios")
 
     st.caption(
-        "11 key financial ratios calculated from extracted SEC "
+        "10 key financial ratios calculated from extracted SEC "
         "financial statement figures. Closing balance sheet "
         "figures are used rather than averages."
     )
