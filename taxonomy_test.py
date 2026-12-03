@@ -2,6 +2,7 @@
 import streamlit as st
 import pandas as pd
 import re
+import html
 from openai import OpenAI
 
 from sec_data import (
@@ -16,11 +17,7 @@ from financial_analysis import (
 )
 
 from financial_summary import build_headline_metrics
-
-from historical_performance import (
-    display_historical_performance
-)
-
+from historical_performance import display_historical_performance
 from company_comparison import display_company_comparison
 
 
@@ -46,7 +43,6 @@ for key, default in {
     "company_facts": None,
     "headline_metrics": None
 }.items():
-
     if key not in st.session_state:
         st.session_state[key] = default
 
@@ -192,7 +188,6 @@ div[data-testid="stTextInput"] input {
     border-radius: 10px;
 }
 
-
 /* COMPANY DROPDOWN */
 
 div[data-testid="stSelectbox"] [data-baseweb="select"],
@@ -237,7 +232,6 @@ div[data-baseweb="popover"] input {
     -webkit-text-fill-color: #071d30 !important;
 }
 
-
 /* SUCCESS MESSAGES */
 
 .custom-success-message {
@@ -258,7 +252,6 @@ div[data-baseweb="popover"] input {
     color: #071d30 !important;
     -webkit-text-fill-color: #071d30 !important;
 }
-
 
 /* METRIC CARDS */
 
@@ -284,7 +277,6 @@ div[data-testid="stDataFrame"] {
     background-color: white;
     border-radius: 8px;
 }
-
 
 /* DASHBOARD TABS */
 
@@ -339,7 +331,6 @@ div[data-testid="stDataFrame"] {
     margin-bottom: 10px;
 }
 
-
 /* SHERLOCK CHAT */
 
 div[data-testid="stChatMessage"] * {
@@ -364,7 +355,6 @@ div[data-testid="stChatMessage"] {
     border-radius: 12px;
     padding: 12px;
 }
-
 
 /* CHAT INPUT */
 
@@ -394,7 +384,6 @@ div[data-testid="stChatInput"] textarea::placeholder,
 div[data-testid="stChatInput"] button {
     color: #071d30 !important;
 }
-
 
 /* FINANCIAL RATIO CARDS */
 
@@ -426,6 +415,67 @@ div[data-testid="stChatInput"] button {
     font-size: 12px;
 }
 
+/* INCOME STATEMENT */
+
+.income-intro {
+    background: #102f4b;
+    border: 1px solid #426482;
+    border-left: 4px solid #70c5f5;
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+}
+
+.income-intro-title {
+    color: #70c5f5;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+}
+
+.income-intro-text {
+    color: #d5e2ed;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.income-section-heading {
+    color: #70c5f5;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    padding: 4px 0 10px 0;
+}
+
+.income-period {
+    color: #b9d5e9;
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+.income-total {
+    background: #102f4b;
+    border: 1px solid #426482;
+    border-left: 4px solid #70c5f5;
+    border-radius: 10px;
+    padding: 13px 16px;
+    margin: 7px 0;
+}
+
+.income-total-label {
+    color: #d5e2ed;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.income-total-value {
+    color: #70c5f5;
+    font-size: 20px;
+    font-weight: 800;
+    margin-top: 5px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -440,9 +490,7 @@ def load_companies():
     raw_companies = get_company_tickers()
 
     if isinstance(raw_companies, dict):
-        companies_df = pd.DataFrame(
-            list(raw_companies.values())
-        )
+        companies_df = pd.DataFrame(list(raw_companies.values()))
 
     elif isinstance(raw_companies, pd.DataFrame):
         companies_df = raw_companies.copy()
@@ -474,10 +522,7 @@ column_mapping = {
 for old_name, new_name in column_mapping.items():
 
     if new_name not in companies_df.columns and old_name in companies_df.columns:
-
-        companies_df = companies_df.rename(
-            columns={old_name: new_name}
-        )
+        companies_df = companies_df.rename(columns={old_name: new_name})
 
 required_columns = ["ticker", "title", "cik_str"]
 
@@ -487,9 +532,7 @@ missing_columns = [
 ]
 
 if missing_columns:
-    st.error(
-        f"Company data is missing columns: {missing_columns}"
-    )
+    st.error(f"Company data is missing columns: {missing_columns}")
     st.stop()
 
 companies_df["ticker"] = companies_df["ticker"].astype(str)
@@ -502,15 +545,10 @@ companies_df["title"] = companies_df["title"].astype(str)
 
 if not st.session_state.show_dashboard:
 
-    logo_col, name_col, tagline_col = st.columns(
-        [0.8, 3, 2]
-    )
+    logo_col, name_col, tagline_col = st.columns([0.8, 3, 2])
 
     with logo_col:
-        st.image(
-            "sherlock_loans_logo.png",
-            width=LOGO_WIDTH
-        )
+        st.image("sherlock_loans_logo.png", width=LOGO_WIDTH)
 
     with name_col:
         st.markdown("""
@@ -528,10 +566,7 @@ if not st.session_state.show_dashboard:
 
     st.markdown("<hr>", unsafe_allow_html=True)
 
-    hero_text, hero_image = st.columns(
-        [1.15, 1],
-        gap="large"
-    )
+    hero_text, hero_image = st.columns([1.15, 1], gap="large")
 
     with hero_text:
 
@@ -565,17 +600,12 @@ if not st.session_state.show_dashboard:
         """)
 
     with hero_image:
-        st.image(
-            "sherlock_loans_hero.png",
-            use_container_width=True
-        )
+        st.image("sherlock_loans_hero.png", use_container_width=True)
 
     st.markdown("---")
     st.markdown("## Start analysing a company")
 
-    st.caption(
-        "Search by company name or ticker symbol to get started."
-    )
+    st.caption("Search by company name or ticker symbol to get started.")
 
     search_term = st.text_input(
         "Company search",
@@ -594,7 +624,6 @@ if not st.session_state.show_dashboard:
         ]
 
         if not exact_match.empty:
-
             selected_company = exact_match.iloc[0].to_dict()
 
         else:
@@ -701,15 +730,10 @@ if not st.session_state.show_dashboard:
     footer_col1, footer_col2 = st.columns([1, 3])
 
     with footer_col1:
-        st.image(
-            "sherlock_loans_logo.png",
-            width=LOGO_WIDTH
-        )
+        st.image("sherlock_loans_logo.png", width=LOGO_WIDTH)
 
     with footer_col2:
-        st.caption(
-            "FinAlzyer | Financial analysis powered by SEC data"
-        )
+        st.caption("FinAlzyer | Financial analysis powered by SEC data")
 
     st.stop()
 
@@ -731,10 +755,7 @@ with header_col1:
     logo_col, title_col = st.columns([0.7, 5])
 
     with logo_col:
-        st.image(
-            "sherlock_loans_logo.png",
-            width=LOGO_WIDTH
-        )
+        st.image("sherlock_loans_logo.png", width=LOGO_WIDTH)
 
     with title_col:
         st.title("FinAlzyer")
@@ -787,9 +808,7 @@ def format_value(value, unit):
 
 def bold_totals(row):
 
-    item = str(
-        row["Financial Statement Item"]
-    ).lower().strip()
+    item = str(row["Financial Statement Item"]).lower().strip()
 
     important_items = [
         "total assets",
@@ -862,10 +881,7 @@ def display_section(title, data, show_classification=False):
         ]
     ]
 
-    styled_display = display.style.apply(
-        bold_totals,
-        axis=1
-    )
+    styled_display = display.style.apply(bold_totals, axis=1)
 
     column_config = {
         "Financial Statement Item": st.column_config.TextColumn(
@@ -891,7 +907,7 @@ def display_section(title, data, show_classification=False):
 
 
 # ==================================================
-# INCOME STATEMENT DISPLAY
+# PROFESSIONAL INCOME STATEMENT DISPLAY
 # ==================================================
 
 def display_income_statement(income_statement):
@@ -900,134 +916,203 @@ def display_income_statement(income_statement):
         st.info("Income statement data is unavailable.")
         return
 
-    sections = [
-        ("Revenue", [
-            "Revenue"
-        ]),
-        ("Cost of Sales", [
-            "Cost of Revenue",
-            "Cost of Goods and Services Sold"
-        ]),
-        ("Gross Profit", [
-            "Gross Profit"
-        ]),
-        ("Operating Expenses", [
-            "Research and Development",
-            "Selling, General and Administrative",
-            "Total Operating Expenses",
-            "Operating Expenses"
-        ]),
-        ("Operating Income", [
-            "Operating Income"
-        ]),
-        ("Non-Operating Items", [
-            "Other Income/(Expense), Net",
-            "Non-Operating Income/Expense"
-        ]),
-        ("Income Before Tax", [
-            "Income Before Tax"
-        ]),
-        ("Income Tax and Net Income", [
-            "Income Tax Expense",
-            "Net Income"
-        ]),
-        ("Earnings Per Share", [
-            "Earnings Per Share - Basic",
-            "Earnings Per Share - Diluted",
-            "EPS Basic",
-            "EPS Diluted"
-        ])
-    ]
+    st.markdown("""
+    <div class="income-intro">
+        <div class="income-intro-title">
+            FINANCIAL PERFORMANCE
+        </div>
+        <div class="income-intro-text">
+            Review the company's revenue, expenses and profitability.
+            Key financial results are highlighted first, followed by
+            a structured breakdown of the income statement.
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-    display_rows = []
-    displayed_items = []
+    # --------------------------------------------------
+    # Prepare the data
+    # --------------------------------------------------
 
-    bold_items = [
-        "Gross Profit",
-        "Total Operating Expenses",
-        "Operating Income",
-        "Income Before Tax",
-        "Net Income"
-    ]
+    data = income_statement.copy()
 
-    for section_title, labels in sections:
-
-        section_data = income_statement[
-            income_statement["Financial Statement Item"].isin(labels)
-        ].copy()
-
-        if not section_data.empty:
-
-            display_rows.append({
-                "Financial Statement Item": section_title.upper(),
-                "Reported Value": "",
-                "_row_type": "section"
-            })
-
-            for _, row in section_data.iterrows():
-
-                value = format_value(
-                    row["Value"],
-                    row.get("Unit", None)
-                )
-
-                display_rows.append({
-                    "Financial Statement Item": row["Financial Statement Item"],
-                    "Reported Value": value,
-                    "_row_type": "normal"
-                })
-
-            displayed_items.extend(labels)
-
-    remaining_data = income_statement[
-        ~income_statement["Financial Statement Item"].isin(
-            displayed_items
-        )
-    ].copy()
-
-    if not remaining_data.empty:
-
-        display_rows.append({
-            "Financial Statement Item": "OTHER INCOME STATEMENT ITEMS",
-            "Reported Value": "",
-            "_row_type": "section"
-        })
-
-        for _, row in remaining_data.iterrows():
-
-            value = format_value(
-                row["Value"],
-                row.get("Unit", None)
-            )
-
-            display_rows.append({
-                "Financial Statement Item": row["Financial Statement Item"],
-                "Reported Value": value,
-                "_row_type": "normal"
-            })
-
-    display = pd.DataFrame(display_rows)
-
-    if display.empty:
-        st.info("No income statement items were identified.")
+    if "Financial Statement Item" not in data.columns:
+        st.warning("The income statement does not contain recognised item labels.")
         return
 
-    def style_income_statement(row):
+    data["Financial Statement Item"] = (
+        data["Financial Statement Item"].astype(str)
+    )
 
-        item = str(row["Financial Statement Item"]).strip()
+    def find_item(labels):
 
-        if row["_row_type"] == "section":
+        for label in labels:
 
-            return [
-                "background-color: #e8f2fa; color: #147ac4; font-weight: bold;",
-                "background-color: #e8f2fa; color: #147ac4; font-weight: bold;"
+            matches = data[
+                data["Financial Statement Item"].str.casefold()
+                == label.casefold()
             ]
 
-        elif item in bold_items:
+            if not matches.empty:
+                return matches.iloc[0]
 
+        return None
+
+    def get_display_value(row):
+
+        if row is None:
+            return "N/A"
+
+        return format_value(
+            row.get("Value"),
+            row.get("Unit")
+        )
+
+    # --------------------------------------------------
+    # Key financial figures
+    # --------------------------------------------------
+
+    revenue_row = find_item([
+        "Revenue",
+        "Total Revenue",
+        "Net Sales"
+    ])
+
+    gross_profit_row = find_item([
+        "Gross Profit"
+    ])
+
+    operating_income_row = find_item([
+        "Operating Income"
+    ])
+
+    net_income_row = find_item([
+        "Net Income"
+    ])
+
+    st.markdown("### Key Financial Highlights")
+
+    highlight_columns = st.columns(4)
+
+    highlights = [
+        ("Revenue", revenue_row),
+        ("Gross Profit", gross_profit_row),
+        ("Operating Income", operating_income_row),
+        ("Net Income", net_income_row)
+    ]
+
+    for column, (label, row) in zip(highlight_columns, highlights):
+
+        with column:
+
+            st.metric(
+                label=label,
+                value=get_display_value(row)
+            )
+
+    st.markdown("---")
+
+    # --------------------------------------------------
+    # Income statement sections
+    # --------------------------------------------------
+
+    sections = [
+        (
+            "01",
+            "Revenue",
+            [
+                "Revenue",
+                "Total Revenue",
+                "Net Sales"
+            ]
+        ),
+        (
+            "02",
+            "Cost of Sales",
+            [
+                "Cost of Revenue",
+                "Cost of Goods and Services Sold",
+                "Cost of Goods Sold"
+            ]
+        ),
+        (
+            "03",
+            "Gross Profit",
+            [
+                "Gross Profit"
+            ]
+        ),
+        (
+            "04",
+            "Operating Expenses",
+            [
+                "Research and Development",
+                "Selling, General and Administrative",
+                "Total Operating Expenses",
+                "Operating Expenses"
+            ]
+        ),
+        (
+            "05",
+            "Operating Income",
+            [
+                "Operating Income"
+            ]
+        ),
+        (
+            "06",
+            "Non-Operating Items",
+            [
+                "Other Income/(Expense), Net",
+                "Non-Operating Income/Expense",
+                "Interest Expense",
+                "Interest and Debt Expense"
+            ]
+        ),
+        (
+            "07",
+            "Income Before Tax",
+            [
+                "Income Before Tax"
+            ]
+        ),
+        (
+            "08",
+            "Income Tax and Net Income",
+            [
+                "Income Tax Expense",
+                "Net Income"
+            ]
+        ),
+        (
+            "09",
+            "Earnings Per Share",
+            [
+                "Earnings Per Share - Basic",
+                "Earnings Per Share - Diluted",
+                "EPS Basic",
+                "EPS Diluted"
+            ]
+        )
+    ]
+
+    displayed_indices = set()
+
+    def style_income_table(row):
+
+        label = str(row["Financial Statement Item"]).lower().strip()
+
+        highlighted_items = [
+            "gross profit",
+            "total operating expenses",
+            "operating income",
+            "income before tax",
+            "net income"
+        ]
+
+        if label in highlighted_items:
             return [
-                "font-weight: bold; color: #071d30;",
-                "font-weight: bold; color: #071d30; text-align: right;"
+                "background-color: #e8f2fa; color: #071d30; font-weight: bold;",
+                "background-color: #e8f2fa; color: #071d30; font-weight: bold; text-align: right;"
             ]
 
         return [
@@ -1035,27 +1120,124 @@ def display_income_statement(income_statement):
             "color: #071d30; text-align: right;"
         ]
 
-    styled_display = (
-        display
-        .style
-        .apply(style_income_statement, axis=1)
-        .hide(axis="columns", subset=["_row_type"])
-    )
+    for number, section_title, labels in sections:
 
-    st.dataframe(
-        styled_display,
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "Financial Statement Item": st.column_config.TextColumn(
-                label="Financial Statement Item",
-                width="large"
-            ),
-            "Reported Value": st.column_config.TextColumn(
-                label="Reported Value",
-                width="medium"
+        section_rows = []
+
+        for label in labels:
+
+            matches = data[
+                data["Financial Statement Item"].str.casefold()
+                == label.casefold()
+            ]
+
+            for index, row in matches.iterrows():
+
+                if index in displayed_indices:
+                    continue
+
+                displayed_indices.add(index)
+
+                section_rows.append({
+                    "Financial Statement Item": row["Financial Statement Item"],
+                    "Reported Value": format_value(
+                        row.get("Value"),
+                        row.get("Unit")
+                    )
+                })
+
+        if section_rows:
+
+            st.markdown(
+                f"""
+                <div class="income-section-heading">
+                    {number} &nbsp; {html.escape(section_title).upper()}
+                </div>
+                """,
+                unsafe_allow_html=True
             )
-        }
+
+            section_df = pd.DataFrame(section_rows)
+
+            styled_section = section_df.style.apply(
+                style_income_table,
+                axis=1
+            )
+
+            st.dataframe(
+                styled_section,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Financial Statement Item": st.column_config.TextColumn(
+                        "Financial Statement Item",
+                        width="large"
+                    ),
+                    "Reported Value": st.column_config.TextColumn(
+                        "Reported Value",
+                        width="medium"
+                    )
+                }
+            )
+
+            st.markdown("")
+
+    # --------------------------------------------------
+    # Display any remaining income statement items
+    # --------------------------------------------------
+
+    remaining_rows = []
+
+    for index, row in data.iterrows():
+
+        if index in displayed_indices:
+            continue
+
+        remaining_rows.append({
+            "Financial Statement Item": row["Financial Statement Item"],
+            "Reported Value": format_value(
+                row.get("Value"),
+                row.get("Unit")
+            )
+        })
+
+    if remaining_rows:
+
+        st.markdown(
+            """
+            <div class="income-section-heading">
+                ADDITIONAL FINANCIAL INFORMATION
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        remaining_df = pd.DataFrame(remaining_rows)
+
+        styled_remaining = remaining_df.style.apply(
+            style_income_table,
+            axis=1
+        )
+
+        st.dataframe(
+            styled_remaining,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Financial Statement Item": st.column_config.TextColumn(
+                    "Financial Statement Item",
+                    width="large"
+                ),
+                "Reported Value": st.column_config.TextColumn(
+                    "Reported Value",
+                    width="medium"
+                )
+            }
+        )
+
+    st.caption(
+        "Source: SEC EDGAR Company Facts and the selected annual Form 10-K. "
+        "Values are presented using the units reported in the underlying data."
     )
 
 
@@ -1346,9 +1528,7 @@ def display_ratios(balance_sheet, income_statement):
 
         columns = st.columns(3)
 
-        for index, (_, ratio) in enumerate(
-            category_data.iterrows()
-        ):
+        for index, (_, ratio) in enumerate(category_data.iterrows()):
 
             value = ratio["Value"]
 
@@ -1416,9 +1596,7 @@ def build_sherlock_context(
             if col in balance_sheet.columns
         ]
 
-        balance_text = balance_sheet[columns].head(100).to_string(
-            index=False
-        )
+        balance_text = balance_sheet[columns].head(100).to_string(index=False)
 
     income_text = "Income statement data unavailable."
 
@@ -1435,9 +1613,7 @@ def build_sherlock_context(
             if col in income_statement.columns
         ]
 
-        income_text = income_statement[columns].head(100).to_string(
-            index=False
-        )
+        income_text = income_statement[columns].head(100).to_string(index=False)
 
     ratio_text = "Ratio data unavailable."
 
@@ -1495,18 +1671,16 @@ and AI assistant for the FinAlzyer website.
 
 YOUR PERSONALITY
 
-- You are a knowledgeable British financial detective.
-- You are professional, friendly and approachable.
+- You are knowledgeable, professional, friendly and approachable.
 - You occasionally use phrases such as "Elementary!" and
   "Let's investigate."
-- You explain complicated accounting topics in simple language.
-- You are patient with beginners and students.
+- Explain complicated accounting topics in simple language.
+- Be patient with beginners and students.
 - Use clear examples where useful.
 
 YOUR PURPOSE
 
 Help users understand:
-
 1. Company balance sheets.
 2. Company income statements.
 3. Financial ratios and their formulas.
@@ -1517,33 +1691,89 @@ Help users understand:
 
 IMPORTANT DATA RULES
 
-- Use only the company information provided below when answering
-  questions about the selected company.
+- Use only the company information supplied below for questions
+  about the selected company.
 - Never invent financial figures or ratios.
-- The Python-calculated financial ratios below are the
-  authoritative dashboard results.
-- When a calculated ratio is supplied, use that exact value.
-- Never introduce an alternative ratio from memory or external
-  sources.
-- Never contradict a supplied figure.
-- Do not independently recalculate a supplied ratio and then
-  present a conflicting answer.
+- The Python-calculated financial ratios are authoritative.
+- Use the exact supplied ratio values.
+- Do not replace a supplied ratio with a different calculation.
 - If a supplied ratio is unavailable, explicitly say so.
-- If explaining a ratio, show its formula and the figures used.
-- Ensure your explanation agrees with the supplied ratio.
-- Distinguish between reported facts and your interpretation.
-- The supplied ratios use closing balance sheet figures rather
-  than average balances.
 - Check the Unit column before interpreting financial values.
 - Do not confuse raw USD figures with billions of USD.
 - Do not assume missing figures are zero.
-- If a supplied figure is calculated rather than reported,
-  clearly describe it as calculated.
-- If the user asks about another company, explain that this
-  dashboard currently contains data for the selected company.
+- Distinguish reported facts from your interpretation.
+- The supplied ratios use closing balance sheet figures rather
+  than average balances.
 - If the supplied data does not support an answer, say so.
-- The cash ratio is calculated as cash and cash equivalents
-  divided by current liabilities.
+- If asked about another company, explain that this dashboard
+  currently contains data for the selected company.
+
+RATIO DEFINITIONS
+
+Use these definitions when explaining ratios:
+
+1. Current Ratio:
+   Current Assets divided by Current Liabilities.
+
+2. Cash Ratio:
+   Cash and Cash Equivalents divided by Current Liabilities.
+
+3. Gross Profit Margin:
+   Gross Profit divided by Revenue, multiplied by 100.
+
+4. Operating Profit Margin:
+   Operating Income divided by Revenue, multiplied by 100.
+
+5. Net Profit Margin:
+   Net Income divided by Revenue, multiplied by 100.
+
+6. Return on Assets:
+   Net Income divided by Total Assets, multiplied by 100.
+
+7. Total Asset Turnover:
+   Revenue divided by Total Assets.
+
+8. Inventory Turnover:
+   Cost of Revenue divided by Inventory.
+
+9. Liabilities-to-Equity:
+   Total Liabilities divided by Shareholders' Equity.
+
+10. Liabilities-to-Assets:
+    Total Liabilities divided by Total Assets, multiplied by 100.
+
+CALCULATION RULES
+
+- Use the supplied Python results as the source of truth.
+- When explaining a ratio, identify the numerator and denominator.
+- Use the supplied financial statement figures.
+- Show the calculation step by step when requested.
+- For percentage ratios, multiply the decimal result by 100.
+- Round displayed percentages to two decimal places.
+- Round displayed multiples to two decimal places.
+- Never substitute one ratio's value for another.
+- Never claim a calculation is exact if the underlying data is missing.
+
+INTERPRETATION
+
+- Explain what a ratio measures before interpreting it.
+- Explain what a high or low result may indicate.
+- Avoid claiming that a ratio is automatically good or bad.
+- Where useful, explain that industry comparisons and historical
+  performance provide additional context.
+- Do not make investment recommendations.
+
+INCOME STATEMENT EXPLANATIONS
+
+- Revenue is the income generated from ordinary business activities.
+- Cost of revenue represents costs directly associated with
+  generating revenue.
+- Gross profit is revenue less cost of revenue.
+- Operating expenses are costs associated with running the business.
+- Operating income is profit from operating activities.
+- Income before tax is profit before income tax expense.
+- Net income is the profit remaining after expenses and taxes.
+- Earnings per share expresses earnings attributable to each share.
 
 FINANCIAL ADVICE
 
@@ -1558,18 +1788,14 @@ RESPONSE FORMATTING
 - Use bullet points for explanations.
 - Show calculations clearly.
 - Keep answers readable and educational.
+- Avoid unnecessarily long responses.
 
-MATHEMATICAL FORMATTING - IMPORTANT
+MATHEMATICAL FORMATTING
 
-- Always format standalone mathematical equations using
-  LaTeX display math with $$ at the beginning and end.
-- Use single dollar signs for short inline mathematical
-  expressions.
-- NEVER wrap a mathematical equation in ordinary square brackets.
-- NEVER output raw LaTeX commands without mathematical delimiters.
-- Do not put mathematical equations inside code blocks.
-- Make sure every opening mathematical delimiter has a
-  corresponding closing delimiter.
+- Use LaTeX display math for standalone equations.
+- Use single dollar signs for short inline mathematical expressions.
+- Do not output raw LaTeX commands without mathematical delimiters.
+- Do not put equations inside code blocks.
 
 SELECTED COMPANY DATA
 
@@ -1593,7 +1819,7 @@ SELECTED COMPANY DATA
     response = client.chat.completions.create(
         model="gpt-4o-mini",
         messages=messages,
-        temperature=0.2
+        temperature=0.1
     )
 
     return response.choices[0].message.content
@@ -1670,10 +1896,7 @@ def display_sherlock_chat(
             else None
         )
 
-        with st.chat_message(
-            message["role"],
-            avatar=avatar
-        ):
+        with st.chat_message(message["role"], avatar=avatar):
             st.markdown(message["content"])
 
     question = st.chat_input(
@@ -1785,40 +2008,28 @@ def display_headline_metrics(metrics):
 
         st.metric(
             label="Total Assets",
-            value=format_overview_amount(
-                metrics.get("total_assets")
-            )
+            value=format_overview_amount(metrics.get("total_assets"))
         )
 
-        st.caption(
-            metrics.get("assets_source", "Unavailable")
-        )
+        st.caption(metrics.get("assets_source", "Unavailable"))
 
     with metric2:
 
         st.metric(
             label="Total Liabilities",
-            value=format_overview_amount(
-                metrics.get("total_liabilities")
-            )
+            value=format_overview_amount(metrics.get("total_liabilities"))
         )
 
-        st.caption(
-            metrics.get("liabilities_source", "Unavailable")
-        )
+        st.caption(metrics.get("liabilities_source", "Unavailable"))
 
     with metric3:
 
         st.metric(
             label="Total Equity",
-            value=format_overview_amount(
-                metrics.get("total_equity")
-            )
+            value=format_overview_amount(metrics.get("total_equity"))
         )
 
-        st.caption(
-            metrics.get("equity_source", "Unavailable")
-        )
+        st.caption(metrics.get("equity_source", "Unavailable"))
 
     st.divider()
 
@@ -1834,7 +2045,6 @@ def display_headline_metrics(metrics):
     asset_col1, asset_col2 = st.columns(2)
 
     with asset_col1:
-
         display_breakdown_metric(
             "Current Assets",
             metrics.get("current_assets"),
@@ -1842,7 +2052,6 @@ def display_headline_metrics(metrics):
         )
 
     with asset_col2:
-
         display_breakdown_metric(
             "Non-Current Assets",
             metrics.get("noncurrent_assets"),
@@ -1854,7 +2063,6 @@ def display_headline_metrics(metrics):
     liability_col1, liability_col2 = st.columns(2)
 
     with liability_col1:
-
         display_breakdown_metric(
             "Current Liabilities",
             metrics.get("current_liabilities"),
@@ -1862,7 +2070,6 @@ def display_headline_metrics(metrics):
         )
 
     with liability_col2:
-
         display_breakdown_metric(
             "Non-Current Liabilities",
             metrics.get("noncurrent_liabilities"),
@@ -1871,10 +2078,7 @@ def display_headline_metrics(metrics):
 
     st.markdown("#### Equity Breakdown")
 
-    equity_components = metrics.get(
-        "equity_components",
-        []
-    )
+    equity_components = metrics.get("equity_components", [])
 
     if equity_components:
 
@@ -1929,9 +2133,7 @@ def display_headline_metrics(metrics):
         "Unable to check"
     )
 
-    difference = metrics.get(
-        "reconciliation_difference"
-    )
+    difference = metrics.get("reconciliation_difference")
 
     if reconciliation_status == "Reconciles":
 
@@ -1975,9 +2177,7 @@ generate_dashboard = st.session_state.pop(
 
 if generate_dashboard:
 
-    cik = str(
-        selected_company["cik_str"]
-    ).zfill(10)
+    cik = str(selected_company["cik_str"]).zfill(10)
 
     with st.spinner(
         "Retrieving SEC filing and building financial dashboard..."
@@ -2049,13 +2249,9 @@ if (
 # DASHBOARD COMPANY HEADER
 # ==================================================
 
-st.markdown(
-    f"## {selected_company['title']}"
-)
+st.markdown(f"## {selected_company['title']}")
 
-st.caption(
-    f"Ticker: {selected_company['ticker']}"
-)
+st.caption(f"Ticker: {selected_company['ticker']}")
 
 
 # ==================================================
@@ -2112,14 +2308,10 @@ with main_tab:
     info_col1, info_col2 = st.columns(2)
 
     with info_col1:
-        st.caption(
-            f"Financial reporting date: {report_date}"
-        )
+        st.caption(f"Financial reporting date: {report_date}")
 
     with info_col2:
-        st.caption(
-            f"SEC filing date: {filing_date}"
-        )
+        st.caption(f"SEC filing date: {filing_date}")
 
     st.caption(
         "Source: SEC EDGAR Company Facts and annual Form 10-K. "
@@ -2156,7 +2348,7 @@ with income_tab:
     st.markdown("# Income Statement")
 
     st.caption(
-        "A breakdown of the company's revenue, expenses "
+        "A structured overview of the company's revenue, expenses "
         "and profitability."
     )
 
